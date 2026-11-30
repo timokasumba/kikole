@@ -454,7 +454,8 @@ async function createSpace(){
 }
 async function joinSpace(code){
   await rpc('kikole_pull', {p_secret:code}); // throws if the code is wrong
-  S.sync.code = code; S.sync.error = null; save();
+  if (S.sync.code && S.sync.code !== code) leaveSpace(); // e.g. leaving this phone's own backup space to join a partner
+  S.sync.code = code; S.sync.error = null; S.sync.optOut = false; save();
   await syncNow();
 }
 function leaveSpace(){
@@ -466,68 +467,36 @@ function leaveSpace(){
 }
 const inviteLink = () => location.origin + location.pathname + '#join=' + S.sync.code;
 
-/* ---------- email sign-in (Supabase Auth, one-time code) ---------- */
-const SB_AUTH = 'https://nfqnctlqqtpolljwdmiy.supabase.co/auth/v1/';
-async function authCall(path, body){
-  const r = await fetch(SB_AUTH + path, {method:'POST', headers:{apikey:SB_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
-  const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((j && (j.msg || j.message || j.error_description || j.error_code)) || ('HTTP ' + r.status));
-  return j;
+/* ---------- automatic online backup + restore with your Kikole link ---------- */
+// every person is saved online in a shared space; that space's link brings them back on any phone
+let ensuring = false;
+async function ensureBackup(){
+  if (S.sync.code || S.sync.optOut || ensuring || !S.profiles.some(p => isOwned(p.id))) return;
+  ensuring = true;
+  try { await createSpace(); } catch(e){} finally { ensuring = false; render(); }
 }
-function keepSession(s){
-  S.account = Object.assign({}, S.account, {email:s.user.email, userId:s.user.id, access:s.access_token, refresh:s.refresh_token, exp:Date.now() + (s.expires_in || 3600)*1000});
-  save();
-}
-async function accessToken(){
-  const a = S.account; if (!a) throw new Error('not signed in');
-  if (a.exp - Date.now() > 60000) return a.access;
-  keepSession(await authCall('token?grant_type=refresh_token', {refresh_token:a.refresh}));
-  return S.account.access;
-}
-async function authRpc(fn, args){
-  const t = await accessToken();
-  const r = await fetch(SB_RPC + fn, {method:'POST', headers:{apikey:SB_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json'}, body:JSON.stringify(args || {})});
-  const j = await r.json().catch(() => null);
-  if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
-  return j;
-}
-// save the person using this phone to the signed-in email (creates a shared space if needed)
-async function linkAccount(){
-  const p = profile(); if (!S.account || !p) return;
-  if (!S.sync.code) await createSpace();
-  await rpc('kikole_push', {p_secret:S.sync.code, p_member:payload(p)});
-  await authRpc('kikole_account_link', {p_secret:S.sync.code, p_member_id:p.id});
-  S.account.memberId = p.id; delete S.pendingLink; save();
-}
-const relink = () => { if (S.account && profile()) linkAccount().catch(() => {}); };
-async function afterSignIn(){
-  const acc = await authRpc('kikole_account_get');
-  if (acc && acc.code){ // this email already has streaks: bring them to this phone
-    if (S.sync.code && S.sync.code !== acc.code) leaveSpace();
-    if (!isOwned(acc.memberId)) S.sync.owned.push(acc.memberId);
-    S.sync.code = acc.code; S.sync.error = null; S.account.memberId = acc.memberId; delete S.pendingLink; save();
-    await syncNow();
-    if (S.sync.error) throw new Error(S.sync.error);
-    S.active = acc.memberId; save();
-    return 'restored';
-  }
-  if (!profile()){ S.pendingLink = true; save(); return 'new'; }
-  await linkAccount();
-  return 'linked';
-}
-function signInSheet(step, email){
-  if (step !== 'code') return `<form data-form="signin-email"><h3>Sign in with email</h3>
-    <p class="sub">We’ll email you a code. No password needed. If you ever change or reset your phone, sign in again and your habits and streaks come back.</p>
-    <label class="f" for="semail">Email</label>
-    <input type="email" id="semail" name="email" autocomplete="email" required placeholder="you@example.com" value="${esc(email || '')}">
+const codeFrom = raw => { const m = String(raw).match(/join=([a-z0-9]+)/i); return (m ? m[1] : String(raw).trim()).toLowerCase(); };
+function restoreSheet(){
+  return `<form data-form="restore"><h3>Get your streaks back</h3>
+    <p class="sub">Paste your Kikole link (the invite link you shared with your partner), then tap your name.</p>
+    <label class="f" for="rlink">Your Kikole link</label>
+    <input type="text" id="rlink" name="code" autocomplete="off" placeholder="https://\u2026#join=\u2026">
     <p class="err" data-err></p>
-    <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button class="btn" type="submit">Send code</button></div></form>`;
-  return `<form data-form="signin-code" data-email="${esc(email)}"><h3>Check your email</h3>
-    <p class="sub">We sent a code to <b>${esc(email)}</b>. It can take a minute, and check your spam folder too.</p>
-    <label class="f" for="scode">Code</label>
-    <input type="text" id="scode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456">
-    <p class="err" data-err></p>
-    <div class="row"><button type="button" class="btn ghost" data-action="signin-back" data-email="${esc(email)}">Change email</button><button class="btn" type="submit">Sign in</button></div></form>`;
+    <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button class="btn" type="submit">Find my streaks</button></div></form>`;
+}
+function pickSheet(code, list){
+  ui.restoreCode = code;
+  return `<h3>Which one is you?</h3><p class="sub">Tap your name to bring your habits and streaks to this phone.</p>
+    <div class="plist">${list.map(m => `<button class="pitem" data-action="restore-pick" data-id="${esc(m.id)}"><span class="avatar">${esc(m.name.slice(0,1).toUpperCase())}</span><b>${esc(m.name)}</b><span>${m.style==='muscle'?'💪':'✨'}</span></button>`).join('') || '<p class="muted">No one has been saved with this link yet.</p>'}</div>
+    <div class="row"><button class="btn ghost" data-action="close-sheet">Cancel</button></div>`;
+}
+async function restoreAs(code, id){
+  if (S.sync.code && S.sync.code !== code) leaveSpace();
+  if (!isOwned(id)) S.sync.owned.push(id);
+  S.sync.code = code; S.sync.error = null; S.sync.optOut = false; delete S.pendingJoin; save();
+  await syncNow();
+  if (S.sync.error) throw new Error(S.sync.error);
+  S.active = id; save();
 }
 let toastTimer = null;
 function toast(msg){
@@ -566,15 +535,15 @@ function welcomeView(){
     <div class="mark">✨💪</div>
     <h1>Kikole. Small habits, done daily.</h1>
     <p class="eyebrow" style="margin-bottom:6px">Track your habits, keep your streaks, and get a little celebration when the day is done.</p>
-    ${S.pendingJoin ? `<div class="card invite" style="margin-top:16px">💞 <b>You’ve been invited to share streaks.</b> Set up your profile and you’ll join automatically.</div>` : ''}
-    ${S.account ? `<div class="card invite" style="margin-top:16px">🔐 Signed in as <b>${esc(S.account.email)}</b>. Set up your profile and it’ll be saved to your email.</div>` : ''}
+    ${S.pendingJoin ? `<div class="card invite" style="margin-top:16px">💞 <b>You’ve been invited to share streaks.</b> New here? Set up your profile below and you’ll join automatically.
+      <div><button class="link-btn" data-action="open-restore">Used Kikole before? Get your streaks back</button></div></div>` : ''}
     <form class="card" data-form="onboard" style="margin-top:18px">
       ${personFields({name:'', style:'muscle'})}
       <label class="check-line"><input type="checkbox" name="starters" checked> Add a few starter habits (you can edit them)</label>
       <div class="row"><button class="btn block" type="submit">Start tracking</button></div>
       <p class="err" data-err></p>
     </form>
-    ${S.account ? '' : `<p style="text-align:center;margin-top:16px"><button class="link-btn" data-action="open-signin" style="font-size:15px">Already using Kikole? Sign in with email</button></p>`}
+    <p style="text-align:center;margin-top:16px"><button class="link-btn" data-action="open-restore" style="font-size:15px">Used Kikole before? Get your streaks back</button></p>
   </section>`;
 }
 function personFields(p){
@@ -814,8 +783,8 @@ function togetherView(){
   } else {
     html += `<div class="sync-line">${esc(syncStatus())} · <button class="link-btn" data-action="sync-now">Refresh</button> · <button class="link-btn" data-action="open-sync">Invite & settings</button></div>`;
   }
-  if (!S.account) html += `<div class="card invite" style="margin-bottom:12px">🔐 <b>Keep your streaks safe.</b> Sign in with email so you can get everything back on a new phone.
-    <div><button class="link-btn" data-action="open-signin">Sign in with email</button></div></div>`;
+  if (S.sync.code && !S.linkSaved) html += `<div class="card invite" style="margin-bottom:12px">📌 <b>Save your Kikole link somewhere safe</b>, like pinned in your WhatsApp chat. It’s how you get your streaks back on a new phone.
+    <div class="row" style="margin-top:10px"><button class="btn small" data-action="copy-invite">Copy link</button><button class="btn small ghost" data-action="link-saved">I’ve saved it</button></div></div>`;
   const people = [...S.profiles].sort((a,b) => isOwned(b.id) - isOwned(a.id));
   html += people.map(personCard).join('');
   if (S.sync.code && !S.profiles.some(p => !isOwned(p.id))){
@@ -835,10 +804,16 @@ function syncSheet(){
       <div class="row" style="margin-top:8px"><button class="btn ghost" type="submit">Join</button></div></form>
     <div class="row"><button class="btn ghost" data-action="close-sheet">Close</button></div></div>`;
   return `<div data-sync-sheet><h3>Shared space</h3><p class="sub">${esc(syncStatus())}</p>
-    <label class="f" for="ilink">Invite link for your partner</label>
+    <label class="f" for="ilink">Your Kikole link (send it to your partner)</label>
     <input type="text" id="ilink" readonly value="${esc(inviteLink())}" onclick="this.select()">
     <div class="row" style="margin-top:10px"><button class="btn" data-action="share-invite">Share invite</button><button class="btn ghost" data-action="copy-invite">Copy link</button></div>
-    <p class="hint">Keep this link between the two of you: anyone who has it can see and join your shared streaks.</p>
+    <p class="hint">This link is also how you both get your streaks back on a new phone. Keep it between the two of you: anyone who has it can see your streaks.</p>
+    ${S.profiles.some(p => !isOwned(p.id)) ? '' : `<div class="divider"></div>
+    <form data-form="join"><h2>Got your partner’s link instead?</h2>
+      <label class="f" for="jcode">Paste it here to join them</label>
+      <input type="text" id="jcode" name="code" data-nofocus autocomplete="off" placeholder="https://…#join=…">
+      <p class="err" data-err></p>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" type="submit">Join</button></div></form>`}
     <div class="row"><button class="btn danger" data-action="leave-space">Stop sharing on this phone</button><button class="btn ghost" data-action="close-sheet">Close</button></div></div>`;
 }
 
@@ -893,16 +868,14 @@ function profileSheet(){
       <label class="check-line"><input type="checkbox" name="starters" checked> Add starter habits</label>
       <div class="row"><button type="submit" class="btn ghost">Add person</button></div><p class="err" data-err></p></form>
     <div class="divider"></div>
-    <h2>Account</h2>
-    ${S.account
-      ? `<p class="sub">Signed in as <b>${esc(S.account.email)}</b>. ${S.account.memberId === p.id
-          ? 'Your habits and streaks are saved to this email.'
-          : `<button class="link-btn" data-action="link-account">Save ${esc(p.name)} to this email</button>`}</p>
-         <div class="row" style="margin-top:8px"><button class="btn ghost" data-action="sign-out">Sign out</button></div>`
-      : `<p class="sub">Sign in with your email to get your habits and streaks back on any phone.</p>
-         <div class="row" style="margin-top:8px"><button class="btn" data-action="open-signin">Sign in with email</button></div>`}
+    <h2>Keep your data safe</h2>
+    ${S.sync.code
+      ? `<p class="sub">✅ Your habits and streaks are backed up online. On a new phone, open your Kikole link and tap <b>“Used Kikole before?”</b>. Keep the link somewhere safe, like pinned in your WhatsApp chat.</p>
+         <div class="row" style="margin-top:8px"><button class="btn ghost" data-action="copy-invite">Copy my Kikole link</button></div>`
+      : `<p class="sub">⚠️ Not backed up online yet${S.sync.error ? ' (you seem to be offline)' : ''}.</p>
+         <div class="row" style="margin-top:8px"><button class="btn" data-action="backup-now">Back up now</button></div>`}
     <div class="divider"></div>
-    <h2>Backup</h2><p class="sub">${S.sync.code ? 'Your data is saved on this phone and in your shared space.' : 'Your data lives on this device.'} You can also keep a backup file.</p>
+    <h2>Backup file</h2><p class="sub">You can also save everything as a file, just in case.</p>
     <div class="row" style="margin-top:8px">
       <button class="btn ghost" data-action="export">Download backup</button>
       <button class="btn ghost" data-action="import">Restore backup</button>
@@ -975,7 +948,8 @@ document.addEventListener('click', e => {
     case 'sync-now': syncNow(); break;
     case 'create-space':
       el.disabled = true; el.textContent = 'Creating…';
-      createSpace().then(() => { relink(); openSheet(syncSheet()); render(); })
+      S.sync.optOut = false;
+      createSpace().then(() => { openSheet(syncSheet()); render(); })
         .catch(() => { el.disabled = false; el.textContent = 'Create shared space'; alert('Couldn’t reach the server. Check your internet and try again.'); });
       break;
     case 'share-invite': {
@@ -985,29 +959,34 @@ document.addEventListener('click', e => {
       break;
     }
     case 'copy-invite':
-      navigator.clipboard.writeText(inviteLink()).then(() => { el.textContent = 'Copied ✓'; }).catch(() => { const i = $('#ilink'); if (i) i.select(); });
+      navigator.clipboard.writeText(inviteLink()).then(() => { el.textContent = 'Copied ✓'; }).catch(() => { window.prompt('Copy your Kikole link:', inviteLink()); });
       break;
+    case 'link-saved': S.linkSaved = true; save(); render(); break;
     case 'leave-space':
-      if (confirm('Stop sharing on this phone? Your own habits stay here, and your partner disappears from this phone.')){ leaveSpace(); openSheet(syncSheet()); render(); }
+      if (confirm('Stop sharing and online backup on this phone? Your own habits stay here, and your partner disappears from this phone.')){ S.sync.optOut = true; leaveSpace(); openSheet(syncSheet()); render(); }
+      break;
+    case 'backup-now':
+      el.textContent = 'Backing up…'; S.sync.optOut = false; save();
+      ensureBackup().then(() => { if (!S.sync.code) alert('Couldn’t reach the server. Check your internet and try again.'); openSheet(profileSheet()); });
+      break;
+    case 'open-restore':
+      if (S.pendingJoin){
+        const c = S.pendingJoin;
+        rpc('kikole_pull', {p_secret:c}).then(list => openSheet(pickSheet(c, list))).catch(() => openSheet(restoreSheet()));
+      } else openSheet(restoreSheet());
+      break;
+    case 'restore-pick':
+      el.disabled = true; el.querySelector('b').textContent += ' …';
+      restoreAs(ui.restoreCode, id).then(() => { closeSheet(); ui.tab = 'today'; render(); toast('Welcome back! Your streaks are here ✓'); })
+        .catch(() => { el.disabled = false; alert('Couldn’t restore right now. Check your internet and try again.'); });
       break;
     case 'install':
       if (installEvt){ installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; render(); }); }
       break;
     case 'install-dismiss': S.installDismissed = true; save(); render(); break;
-    case 'open-signin': openSheet(signInSheet('email')); break;
-    case 'signin-back': openSheet(signInSheet('email', el.dataset.email)); break;
-    case 'link-account':
-      el.textContent = 'Saving…';
-      linkAccount().then(() => { toast('Saved to your email ✓'); openSheet(profileSheet()); render(); })
-        .catch(e => { alert(/already linked/.test(e.message) ? 'That email is already used for someone else.' : 'Couldn’t save right now. Check your internet and try again.'); openSheet(profileSheet()); });
-      break;
-    case 'sign-out':
-      if (confirm('Sign out on this phone? Your habits stay on this phone and keep syncing.')){ delete S.account; delete S.pendingLink; save(); openSheet(profileSheet()); render(); }
-      break;
     case 'celebrate': celebrate(); break;
     case 'export': {
-      const copy = Object.assign({}, S); delete copy.account; // never put sign-in tokens in a backup file
-      const blob = new Blob([JSON.stringify(copy,null,2)], {type:'application/json'});
+      const blob = new Blob([JSON.stringify(S,null,2)], {type:'application/json'});
       const url = URL.createObjectURL(blob), link = document.createElement('a');
       link.href = url; link.download = `kikole-backup-${key(today())}.json`;
       document.body.appendChild(link); link.click(); link.remove();
@@ -1029,8 +1008,7 @@ document.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!Array.isArray(data.profiles) || !Array.isArray(data.habits) || !data.profiles.length) throw new Error('bad');
       if (!confirm('Replace everything on this device with this backup?')) return;
-      const account = S.account;
-      S = data; if (account) S.account = account;
+      S = data;
       if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
       if (!profile()) S.active = S.profiles[0].id;
       save(); closeSheet(); render(); syncNow();
@@ -1043,37 +1021,19 @@ document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
   const fd = new FormData(f), kind = f.dataset.form;
   const err = m => { const x = f.querySelector('[data-err]'); if (x) x.textContent = m; };
-  if (kind === 'signin-email'){
-    const email = (fd.get('email')||'').toString().trim().toLowerCase();
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ err('Please enter a valid email.'); return; }
-    err('Sending…');
-    authCall('otp', {email, create_user:true}).then(() => openSheet(signInSheet('code', email)))
-      .catch(e => err(/rate|limit|429|seconds/i.test(e.message) ? 'Too many codes asked for. Wait a few minutes and try again.' : 'Couldn’t send the code (' + e.message + ').'));
-    return;
-  }
-  if (kind === 'signin-code'){
-    const email = f.dataset.email, token = (fd.get('code')||'').toString().replace(/\D/g, '');
-    if (token.length < 6){ err('Enter the code from the email.'); return; }
-    err('Signing in…');
-    authCall('verify', {type:'email', email, token})
-      .then(s => { keepSession(s); return afterSignIn(); })
-      .then(res => {
-        closeSheet(); render();
-        if (res === 'restored'){ ui.tab = 'today'; render(); toast('Welcome back! Your streaks are here ✓'); }
-        else if (res === 'linked') toast('Signed in. Your streaks are saved to your email ✓');
-        else toast('Signed in. Now set up your profile.');
-      })
-      .catch(e => err(S.account
-        ? 'Signed in, but couldn’t load your data. Check your internet and try again from the menu.'
-        : (/expired|invalid|token/i.test(e.message) ? 'That code didn’t work or has expired. Try again or ask for a new one.' : 'Couldn’t sign in (' + e.message + ').')));
+  if (kind === 'restore'){
+    const code = codeFrom(fd.get('code') || '');
+    if (code.length < 20){ err('That doesn’t look like a Kikole link.'); return; }
+    err('Looking…');
+    rpc('kikole_pull', {p_secret:code}).then(list => openSheet(pickSheet(code, list)))
+      .catch(e => err(/unknown|invalid/.test(e.message) ? 'That link wasn’t found. Check it and try again.' : 'Couldn’t connect. Try again.'));
     return;
   }
   if (kind === 'join'){
-    const raw = (fd.get('code')||'').toString().trim(), m = raw.match(/join=([a-z0-9]+)/i);
-    const code = (m ? m[1] : raw).toLowerCase();
+    const code = codeFrom(fd.get('code') || '');
     if (code.length < 20){ err('That doesn’t look like an invite link.'); return; }
     err('Joining…');
-    joinSpace(code).then(() => { relink(); closeSheet(); ui.tab = 'together'; render(); })
+    joinSpace(code).then(() => { closeSheet(); ui.tab = 'together'; render(); })
       .catch(e => err(/unknown|invalid/.test(e.message) ? 'That invite wasn’t found. Check the link.' : 'Couldn’t connect. Try again.'));
     return;
   }
@@ -1084,11 +1044,9 @@ document.addEventListener('submit', e => {
     ui.tab = 'today'; closeSheet(); render();
     if (S.pendingJoin){
       const c = S.pendingJoin; delete S.pendingJoin; save();
-      joinSpace(c).then(() => { relink(); ui.tab = 'together'; render(); })
+      joinSpace(c).then(() => { ui.tab = 'together'; render(); })
         .catch(() => alert('Couldn’t join the shared space. Open the invite link again when you’re online.'));
-    } else if (kind === 'onboard' && S.account){
-      linkAccount().then(() => toast('Saved to your email ✓')).catch(() => {});
-    }
+    } else ensureBackup();
   } else if (kind === 'profile-edit'){
     const p = profile(); p.name = name; p.style = fd.get('style') === 'sparkle' ? 'sparkle' : 'muscle';
     touch(p.id); closeSheet(); render();
@@ -1226,14 +1184,14 @@ if (jm){
   const c = jm[1].toLowerCase();
   if (S.sync.code !== c){
     if (!S.profiles.some(p => isOwned(p.id))){ S.pendingJoin = c; save(); }
-    else if (confirm(S.sync.code ? 'Switch to the shared space from this invite link?' : 'Join the shared space from this invite link, so you can see each other’s streaks?')){
-      if (S.sync.code) leaveSpace();
+    else if (confirm('Join your partner with this link, so you can see each other’s streaks? Your own habits stay with you.')){
       joinSpace(c).then(() => { ui.tab = 'together'; render(); }).catch(() => alert('That invite link didn’t work.'));
     }
   }
 }
 render();
 syncNow();
+ensureBackup();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

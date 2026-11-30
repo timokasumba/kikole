@@ -227,26 +227,47 @@ input[readonly]{font-size:13px;color:var(--muted)}
 
 /* celebrations */
 #fx{position:fixed;inset:0;pointer-events:none;z-index:31;width:100%;height:100%}
-.cele{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(0,0,0,.35);padding:16px;animation:fade .25s ease;cursor:pointer}
+.cele{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(12,14,32,.6);padding:16px;animation:fade .25s ease;cursor:pointer;overflow:hidden}
 .cele[hidden]{display:none}
-.cele .box{background:var(--surface);border:1px solid var(--line);border-radius:24px;padding:22px 20px;text-align:center;max-width:340px;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
-.cele h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:27px;color:var(--brand);margin:6px 0 4px}
-.cele p{color:var(--muted);margin:0}
+.cele .box{background:var(--surface);border:2px solid var(--line);border-radius:28px;padding:26px 22px 24px;text-align:center;max-width:380px;width:100%;box-shadow:0 30px 80px rgba(0,0,0,.35);animation:pop .55s cubic-bezier(.2,1.5,.4,1);position:relative;overflow:hidden}
+.cele h3{font-family:"DM Serif Display",Georgia,serif;font-weight:400;font-size:36px;line-height:1.05;color:var(--brand);margin:8px 0 6px}
+.cele p{color:var(--muted);margin:0;font-size:16px}
+.cele .cele-stats{display:inline-flex;gap:10px;margin-top:14px;font-size:14px;font-weight:700;flex-wrap:wrap;justify-content:center}
+.cele .cele-stats span{padding:6px 12px;border-radius:999px;background:var(--surface-2);color:var(--text)}
+.cele .tap{font-size:12px;opacity:.6;margin-top:14px}
+.cele .rise{animation:rise .5s .15s both}
+.cele.sparkle{background:radial-gradient(circle at 50% 45%,rgba(255,95,168,.55),rgba(40,8,30,.7) 70%)}
 .cele.sparkle h3{color:var(--her)}
-.cele.sparkle{background:rgba(255,79,163,.18)}
-.cele.sparkle .box{border-color:var(--her);background:linear-gradient(180deg,color-mix(in srgb,var(--her) 14%,var(--surface)),var(--surface))}
-.cele.muscle .box{border-color:var(--accent);position:relative;overflow:hidden;padding-top:30px}
-.cele.muscle .box::before{content:"";position:absolute;left:0;right:0;top:0;height:10px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14' viewBox='0 0 48 14'%3E%3Cpolygon points='0,14 12,2 24,14' fill='%23C4532D'/%3E%3Cpolygon points='24,14 36,2 48,14' fill='%23E0A526'/%3E%3Cpolygon points='12,0 15,3 12,6 9,3' fill='%231F2A5A'/%3E%3Cpolygon points='36,0 39,3 36,6 33,3' fill='%231F2A5A'/%3E%3C/svg%3E") repeat-x;background-size:auto 10px}
-.cele .big-emoji{font-size:44px;animation:twinkle 1.2s ease-in-out infinite}
-.mu{width:220px;height:200px;display:block;margin:0 auto}
-.mu .bar{stroke:var(--muted);stroke-width:5;stroke-linecap:round}
-.mu .post{stroke:var(--line);stroke-width:4}
-.mu .body{stroke:var(--text);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;fill:none}
-.mu .head{fill:var(--text)}
-.mu .rays{stroke:var(--mustard);stroke-width:4;stroke-linecap:round;opacity:0;transition:opacity .3s}
+.cele.sparkle .box{border-color:var(--her);background:linear-gradient(180deg,color-mix(in srgb,var(--her) 18%,var(--surface)),var(--surface))}
+.cele.sparkle .cele-stats span{background:color-mix(in srgb,var(--her) 16%,var(--surface));color:var(--her)}
+.cele .big-emoji{font-size:84px;line-height:1;display:inline-block;animation:heartbeat 1.3s ease-in-out infinite;filter:drop-shadow(0 6px 16px rgba(255,95,168,.5))}
+.cele.muscle .box{background:#1F2A5A;color:#F5EBDD;border-color:#E0A526;padding-top:34px}
+.cele.muscle .box::before{content:"";position:absolute;left:0;right:0;top:0;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='14' viewBox='0 0 48 14'%3E%3Cpolygon points='0,14 12,2 24,14' fill='%23C4532D'/%3E%3Cpolygon points='24,14 36,2 48,14' fill='%23E0A526'/%3E%3Cpolygon points='12,0 15,3 12,6 9,3' fill='%23F5EBDD'/%3E%3Cpolygon points='36,0 39,3 36,6 33,3' fill='%23F5EBDD'/%3E%3C/svg%3E") repeat-x;background-size:auto 12px}
+.cele.muscle h3{color:#F5EBDD}
+.cele.muscle p{color:#F5EBDD;opacity:.8}
+.cele.muscle .cele-stats span{background:rgba(245,235,221,.12);color:#E0A526}
+.cele.muscle .late{opacity:0}
+.cele.muscle .late.on{animation:rise .5s both}
+.rep{font-family:"DM Serif Display",Georgia,serif;font-size:22px;color:#E0A526;height:34px;letter-spacing:.04em}
+.rep b{font-size:30px;display:inline-block;font-weight:400}
+.rep.pop b{animation:repPop .45s cubic-bezier(.2,1.6,.4,1)}
+.stamp{display:inline-block;font-weight:800;font-size:22px;letter-spacing:.14em;color:#E0A526;border:3px solid #E0A526;padding:4px 14px;border-radius:10px;margin:6px 0 2px;opacity:0;transform:rotate(-7deg) scale(2.2)}
+.stamp.on{animation:stamp .5s cubic-bezier(.2,1.4,.4,1) forwards}
+.shake{animation:shake .4s}
+.mu{width:100%;max-width:300px;height:auto;display:block;margin:0 auto}
+.mu .bar{stroke:#E0A526;stroke-width:6;stroke-linecap:round}
+.mu .post{stroke:rgba(245,235,221,.25);stroke-width:4}
+.mu .body{stroke:#F5EBDD;stroke-width:8;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.mu .head{fill:#F5EBDD}
+.mu .rays{stroke:#E0A526;stroke-width:5;stroke-linecap:round;opacity:0;transition:opacity .2s}
 .mu.lock .rays{opacity:1}
 @keyframes fade{from{opacity:0}to{opacity:1}}
-@keyframes pop{from{transform:scale(.8);opacity:0}to{transform:none;opacity:1}}
+@keyframes pop{0%{transform:scale(.6) translateY(40px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rise{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes heartbeat{0%,100%{transform:scale(1)}14%{transform:scale(1.28)}28%{transform:scale(1)}42%{transform:scale(1.2)}}
+@keyframes repPop{0%{transform:scale(2.2);opacity:0}100%{transform:scale(1);opacity:1}}
+@keyframes stamp{0%{opacity:0;transform:rotate(-7deg) scale(2.2)}60%{opacity:1;transform:rotate(-7deg) scale(.92)}100%{opacity:1;transform:rotate(-7deg) scale(1)}}
+@keyframes shake{0%,100%{transform:translate(0)}20%{transform:translate(-7px,4px)}40%{transform:translate(7px,-4px)}60%{transform:translate(-5px,2px)}80%{transform:translate(4px,-2px)}}
 @keyframes twinkle{0%,100%{transform:scale(1)}50%{transform:scale(1.15) rotate(8deg)}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -1099,74 +1120,122 @@ setInterval(() => { if (key(today()) !== lastDay){ lastDay = key(today()); rende
 
 /* ---------- celebrations ---------- */
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-let celeTimer = null, rafId = null;
+let celeTimers = [], rafId = null, fxRaf = null, parts = [], fx = null;
+const later = (ms, fn) => celeTimers.push(setTimeout(fn, ms));
+const buzz = pattern => { try { if (navigator.vibrate) navigator.vibrate(pattern); } catch(e){} };
 
+// one particle engine for both celebrations: confetti, stars, hearts and kitenge triangles
+function fxStart(){
+  const c = $('#fx'), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = window.innerWidth, H = window.innerHeight;
+  if (!fx || fx.W !== W || fx.H !== H){ c.width = W*dpr; c.height = H*dpr; }
+  fx = {c, ctx:c.getContext('2d'), W, H};
+  fx.ctx.setTransform(dpr,0,0,dpr,0,0);
+  c.hidden = false;
+  if (!fxRaf) fxRaf = requestAnimationFrame(fxLoop);
+}
+function burst(x, y, n, o){
+  if (reduced) n = Math.min(n, 12);
+  const now = performance.now(), size = o.size || [5, 11];
+  for (let i=0;i<n;i++){
+    const a = (o.angle ?? -Math.PI/2) + (Math.random()-.5)*(o.spread ?? Math.PI*2);
+    const v = (o.speed ?? 10) * (.45 + Math.random()*.8);
+    parts.push({x, y, vx:Math.cos(a)*v, vy:Math.sin(a)*v, g:o.gravity ?? .28, drag:o.drag ?? .985,
+      rot:Math.random()*6.28, vr:(Math.random()-.5)*.35, s:size[0] + Math.random()*(size[1]-size[0]),
+      shape:o.shapes[(Math.random()*o.shapes.length)|0], col:o.colors[(Math.random()*o.colors.length)|0],
+      born:now, life:(o.life ?? 2800) * (.8 + Math.random()*.4), ph:Math.random()*6.28, wob:o.wobble ?? 0});
+  }
+  fxStart();
+}
+function rain(n, o){ // falls in from above the top edge
+  const W = window.innerWidth;
+  for (let i=0;i<n;i++) burst(Math.random()*W, -20 - Math.random()*120, 1, Object.assign({angle:Math.PI/2, spread:.6, speed:2.5, gravity:.06, drag:.995, life:5200, wobble:1.2}, o));
+}
+function drawShape(ctx, q, t){
+  const s = q.s;
+  ctx.fillStyle = q.col;
+  switch (q.shape){
+    case 'rect': ctx.fillRect(-s, -s*.45, s*2, s*.9); break;
+    case 'circle': ctx.beginPath(); ctx.arc(0, 0, s*.55, 0, 6.29); ctx.fill(); break;
+    case 'tri': ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s*.95, s*.75); ctx.lineTo(-s*.95, s*.75); ctx.closePath(); ctx.fill(); break;
+    case 'star': { const r = s*(.8 + .35*Math.sin(t/120 + q.ph)); ctx.beginPath(); ctx.moveTo(0,-r); ctx.quadraticCurveTo(0,0,r,0); ctx.quadraticCurveTo(0,0,0,r); ctx.quadraticCurveTo(0,0,-r,0); ctx.quadraticCurveTo(0,0,0,-r); ctx.fill(); break; }
+    case 'heart': { const k = s/7; ctx.beginPath(); ctx.moveTo(0, 3*k); ctx.bezierCurveTo(-10*k,-4*k,-6*k,-12*k,0,-6*k); ctx.bezierCurveTo(6*k,-12*k,10*k,-4*k,0,3*k); ctx.closePath(); ctx.fill(); break; }
+  }
+}
+function fxLoop(now){
+  const {ctx, W, H} = fx;
+  ctx.clearRect(0, 0, W, H);
+  parts = parts.filter(q => now - q.born < q.life && q.y < H + 80);
+  for (const q of parts){
+    const age = now - q.born;
+    q.vx *= q.drag; q.vy = q.vy*q.drag + q.g;
+    q.x += q.vx + (q.wob ? Math.sin(age/300 + q.ph)*q.wob : 0); q.y += q.vy; q.rot += q.vr;
+    ctx.globalAlpha = age > q.life - 600 ? Math.max(0, (q.life - age)/600) : 1;
+    ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.shape === 'heart' ? Math.sin(age/250 + q.ph)*.4 : q.rot);
+    drawShape(ctx, q, now); ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+  if (parts.length) fxRaf = requestAnimationFrame(fxLoop);
+  else { fxRaf = null; fx.c.hidden = true; }
+}
+
+function todaySummary(){
+  const t = today(), st = dayStats(t);
+  const top = myHabits().filter(h => scheduled(h,t)).reduce((m,h) => Math.max(m, streak(h)), 0);
+  return `<div class="cele-stats rise"><span>✓ ${st.done} of ${st.total} done</span><span>🔥 ${top}-day streak</span></div>`;
+}
 function celebrate(){
   const p = profile(); if (!p) return;
   endCelebration();
   if (p.style === 'muscle') muscleUp(p); else sparkle(p);
 }
 function endCelebration(){
-  clearTimeout(celeTimer); cancelAnimationFrame(rafId);
+  celeTimers.forEach(clearTimeout); celeTimers = [];
+  cancelAnimationFrame(rafId); cancelAnimationFrame(fxRaf); fxRaf = null; parts = [];
   $('#cele').hidden = true; $('#cele').innerHTML = ''; $('#cele').className = 'cele';
-  const c = $('#fx'); c.hidden = true; const ctx = c.getContext('2d'); ctx.clearRect(0,0,c.width,c.height);
+  const c = $('#fx'); c.hidden = true; c.getContext('2d').clearRect(0,0,c.width,c.height);
 }
 
 function sparkle(p){
   const box = $('#cele');
   box.className = 'cele sparkle';
-  box.innerHTML = `<div class="box"><div class="big-emoji">💖</div><h3>All done, ${esc(p.name)}!</h3><p>Every habit ticked. You’re glowing today.</p></div>`;
+  box.innerHTML = `<div class="box"><div class="big-emoji">💖</div><h3 class="rise">You did it, ${esc(p.name)}!</h3>
+    <p class="rise">Every habit ticked. You’re glowing today.</p>${todaySummary()}<div class="tap">Tap anywhere to close</div></div>`;
   box.hidden = false;
-  const c = $('#fx'), ctx = c.getContext('2d'), dpr = Math.min(window.devicePixelRatio||1, 2);
+  buzz([40, 60, 40, 60, 120]);
   const W = window.innerWidth, H = window.innerHeight;
-  c.width = W*dpr; c.height = H*dpr; c.hidden = false; ctx.setTransform(dpr,0,0,dpr,0,0);
-  const colors = ['#ff2d95','#ff4fa3','#ff6fb5','#ff8cc6','#ffb3d9','#ffd1e8','#fff0f7'];
-  const n = reduced ? 30 : 220, parts = [];
-  for (let i=0;i<n;i++){
-    const star = i % 4 === 0;
-    parts.push({
-      star, x: Math.random()*W, y: star ? Math.random()*H : -Math.random()*H*0.9,
-      r: star ? 4 + Math.random()*9 : 2 + Math.random()*3.5,
-      vy: star ? 0 : 1.2 + Math.random()*2.6, vx: (Math.random()-.5)*1.2,
-      rot: Math.random()*6.28, vr: (Math.random()-.5)*.25, ph: Math.random()*6.28,
-      col: colors[(Math.random()*colors.length)|0]
-    });
-  }
-  const t0 = performance.now(), DUR = reduced ? 2500 : 4200;
-  function drawStar(x,y,r){ ctx.beginPath(); ctx.moveTo(x,y-r); ctx.quadraticCurveTo(x,y,x+r,y); ctx.quadraticCurveTo(x,y,x,y+r); ctx.quadraticCurveTo(x,y,x-r,y); ctx.quadraticCurveTo(x,y,x,y-r); ctx.fill(); }
-  function frame(now){
-    const el = now - t0, fade = el > DUR-700 ? Math.max(0,(DUR-el)/700) : 1;
-    ctx.clearRect(0,0,W,H);
-    for (const q of parts){
-      ctx.fillStyle = q.col;
-      if (q.star){
-        const tw = .5 + .5*Math.sin(el/180 + q.ph);
-        ctx.globalAlpha = fade * (.25 + .75*tw);
-        drawStar(q.x, q.y, q.r*(.6+.5*tw));
-      } else {
-        if (!reduced){ q.y += q.vy; q.x += q.vx + Math.sin(el/400 + q.ph)*.4; q.rot += q.vr; }
-        ctx.globalAlpha = fade * (.6 + .4*Math.sin(el/120 + q.ph));
-        ctx.save(); ctx.translate(q.x,q.y); ctx.rotate(q.rot); ctx.fillRect(-q.r, -q.r/2, q.r*2, q.r); ctx.restore();
-      }
-    }
-    ctx.globalAlpha = 1;
-    if (el < DUR) rafId = requestAnimationFrame(frame); else { c.hidden = true; }
-  }
-  rafId = requestAnimationFrame(frame);
-  celeTimer = setTimeout(endCelebration, DUR + 800);
+  const pinks = ['#FF2D95','#FF4FA3','#FF6FB5','#FF8CC6','#FFB3D9','#FFD1E8','#FFFFFF','#E0A526'];
+  const girly = {colors:pinks, shapes:['heart','heart','star','rect','circle']};
+  const cannons = (n, speed) => {
+    burst(-10, H + 10, n, Object.assign({angle:-Math.PI/3, spread:.7, speed, gravity:.22, size:[6,13]}, girly));
+    burst(W + 10, H + 10, n, Object.assign({angle:-2*Math.PI/3, spread:.7, speed, gravity:.22, size:[6,13]}, girly));
+  };
+  cannons(70, 22);
+  burst(W/2, H*.42, 60, {colors:pinks, shapes:['star','star','heart'], speed:12, gravity:.12, size:[6,14], life:2400});
+  later(500, () => rain(110, {colors:pinks, shapes:['heart','star','rect','circle'], size:[5,12]}));
+  later(1300, () => cannons(55, 20));
+  later(2300, () => { burst(W*.25, H*.3, 40, Object.assign({speed:9, gravity:.15}, girly)); burst(W*.75, H*.3, 40, Object.assign({speed:9, gravity:.15}, girly)); buzz(40); });
+  later(3300, () => rain(80, {colors:pinks, shapes:['heart','star'], size:[6,14]}));
+  later(4200, () => burst(W/2, H*.42, 70, {colors:pinks, shapes:['star','heart'], speed:14, gravity:.14, size:[7,15], life:2600}));
+  later(8500, endCelebration);
 }
 
 function muscleUp(p){
   const box = $('#cele');
   box.className = 'cele muscle';
-  box.innerHTML = `<div class="box">
-    <svg class="mu" id="mu" viewBox="40 -12 220 242" aria-label="Stick figure doing a muscle-up">
+  box.innerHTML = `<div class="box" id="mu-box">
+    <div class="rep" id="mu-rep">&nbsp;</div>
+    <svg class="mu" id="mu" viewBox="40 -12 220 242" aria-label="Stick figure doing muscle-ups">
       <line class="post" x1="90" y1="80" x2="90" y2="228"/><line class="post" x1="210" y1="80" x2="210" y2="228"/>
-      <line class="bar" x1="80" y1="80" x2="220" y2="80"/>
-      <g class="rays"><line x1="122" y1="22" x2="110" y2="14"/><line x1="186" y1="22" x2="198" y2="14"/><line x1="154" y1="4" x2="154" y2="-6"/><line x1="128" y1="44" x2="114" y2="44"/><line x1="180" y1="44" x2="194" y2="44"/></g>
-      <polyline class="body" id="mu-arm"/><polyline class="body" id="mu-body"/><circle class="head" id="mu-head" r="9"/>
+      <line class="bar" x1="78" y1="80" x2="222" y2="80"/>
+      <g class="rays"><line x1="122" y1="22" x2="108" y2="12"/><line x1="186" y1="22" x2="200" y2="12"/><line x1="154" y1="4" x2="154" y2="-8"/><line x1="126" y1="44" x2="110" y2="44"/><line x1="182" y1="44" x2="198" y2="44"/></g>
+      <polyline class="body" id="mu-arm"/><polyline class="body" id="mu-body"/><circle class="head" id="mu-head" r="10"/>
     </svg>
-    <h3>Muscle-up, ${esc(p.name)}! 💪</h3><p>Every habit done. That’s strength.</p></div>`;
+    <div class="stamp" id="mu-stamp">BEAST MODE</div>
+    <h3 class="late" id="mu-h3">All done, ${esc(p.name)}! 💪</h3>
+    <p class="late" id="mu-p">Every habit done. That’s strength.</p>
+    <div class="late" id="mu-stats">${todaySummary()}</div>
+    <div class="tap">Tap anywhere to close</div></div>`;
   box.hidden = false;
   const P = {
     hang:  {elbow:[150,99], shoulder:[150,118], head:[159,110], hip:[148,168], knee:[151,194], foot:[148,220]},
@@ -1174,21 +1243,57 @@ function muscleUp(p){
     trans: {elbow:[134,70], shoulder:[160,64],  head:[170,48],  hip:[146,106], knee:[156,128], foot:[150,150]},
     lock:  {elbow:[151,61], shoulder:[151,42],  head:[156,26],  hip:[148,82],  knee:[154,106], foot:[150,130]}
   };
-  const HAND = [150,80];
-  const seq = [['hang','hang',350],['hang','pull',600],['pull','trans',320],['trans','lock',420],['lock','lock',650],
-               ['lock','hang',650],['hang','hang',250],['hang','pull',550],['pull','trans',300],['trans','lock',400],['lock','lock',99999]];
+  const HAND = [150,80], REPS = 3;
+  const seq = [['hang','hang',300]], locks = [];
+  let total = 300;
+  for (let r=0;r<REPS;r++){
+    for (const s of [['hang','pull',520],['pull','trans',300],['trans','lock',360]]){ seq.push(s); total += s[2]; }
+    locks.push(total);
+    if (r < REPS-1){ seq.push(['lock','lock',420], ['lock','hang',480]); total += 900; }
+  }
+  seq.push(['lock','lock',1e9]);
   const ease = t => t<.5 ? 2*t*t : 1 - Math.pow(-2*t+2,2)/2;
-  const svg = $('#mu'), arm = $('#mu-arm'), body = $('#mu-body'), head = $('#mu-head');
+  const svg = $('#mu'), arm = $('#mu-arm'), body = $('#mu-body'), head = $('#mu-head'), rep = $('#mu-rep');
   const lerp = (a,b,t) => [a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t];
+  const brand = {colors:['#C4532D','#E0A526','#F5EBDD','#E8774F','#FFD27A'], shapes:['tri','tri','rect','circle']};
   function draw(pose){
     arm.setAttribute('points', [HAND, pose.elbow, pose.shoulder].map(q => q.join(',')).join(' '));
     body.setAttribute('points', [pose.shoulder, pose.hip, pose.knee, pose.foot].map(q => q.join(',')).join(' '));
     head.setAttribute('cx', pose.head[0]); head.setAttribute('cy', pose.head[1]);
   }
-  if (reduced){ draw(P.lock); svg.classList.add('lock'); celeTimer = setTimeout(endCelebration, 4000); return; }
-  const t0 = performance.now();
+  function barPoint(){
+    const r = svg.getBoundingClientRect();
+    return [r.left + (150-40)/220*r.width, r.top + (80+12)/242*r.height];
+  }
+  function finale(){
+    const W = window.innerWidth, H = window.innerHeight;
+    $('#mu-stamp').classList.add('on');
+    ['mu-h3','mu-p','mu-stats'].forEach((id,i) => later(150 + i*120, () => $('#'+id).classList.add('on')));
+    burst(-10, H + 10, 80, Object.assign({angle:-Math.PI/3, spread:.7, speed:23, gravity:.24, size:[6,13]}, brand));
+    burst(W + 10, H + 10, 80, Object.assign({angle:-2*Math.PI/3, spread:.7, speed:23, gravity:.24, size:[6,13]}, brand));
+    later(400, () => rain(100, Object.assign({size:[5,12]}, brand)));
+    later(1200, () => { const [x,y] = barPoint(); burst(x, y, 60, Object.assign({speed:13, gravity:.3}, brand)); });
+    buzz([80, 60, 80, 60, 200]);
+  }
+  function lockout(r){
+    const last = r === REPS-1;
+    rep.innerHTML = last ? `REP <b>${r+1}</b> · DONE` : `REP <b>${r+1}</b>`;
+    rep.classList.remove('pop'); void rep.offsetWidth; rep.classList.add('pop');
+    const b = $('#mu-box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+    const [x,y] = barPoint();
+    burst(x, y, last ? 70 : 35, Object.assign({speed:last ? 14 : 9, gravity:.32, size:[4,10]}, brand));
+    buzz(last ? 120 : 50);
+    if (last) later(250, finale);
+  }
+  if (reduced){
+    draw(P.lock); svg.classList.add('lock'); rep.innerHTML = `REP <b>${REPS}</b> · DONE`;
+    $('#mu-stamp').classList.add('on'); ['mu-h3','mu-p','mu-stats'].forEach(id => $('#'+id).classList.add('on'));
+    later(6000, endCelebration); return;
+  }
+  const t0 = performance.now(); let fired = 0;
   function frame(now){
     let el = now - t0, i = 0;
+    while (fired < locks.length && el >= locks[fired]) lockout(fired++);
     while (i < seq.length-1 && el > seq[i][2]){ el -= seq[i][2]; i++; }
     const [a,b,dur] = seq[i], t = ease(Math.min(1, el/dur)), pose = {};
     for (const j in P.hang) pose[j] = lerp(P[a][j], P[b][j], t);
@@ -1197,7 +1302,7 @@ function muscleUp(p){
     rafId = requestAnimationFrame(frame);
   }
   rafId = requestAnimationFrame(frame);
-  celeTimer = setTimeout(endCelebration, 6500);
+  later(total + 6000, endCelebration);
 }
 
 // invite links look like .../kikole/#join=<code>

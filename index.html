@@ -919,6 +919,10 @@ function profileSheet(){
       : `<p class="sub">⚠️ Not backed up online yet${S.sync.error ? ' (you seem to be offline)' : ''}.</p>
          <div class="row" style="margin-top:8px"><button class="btn" data-action="backup-now">Back up now</button></div>`}
     <div class="divider"></div>
+    <h2>Celebration sounds</h2>
+    <p class="sub">Chimes, whooshes and a fanfare when you finish the day. On iPhone, sounds follow the silent switch.</p>
+    <div class="row" style="margin-top:8px"><button class="btn ghost" data-action="toggle-sound">${S.soundOff ? '🔇 Sounds off. Turn on' : '🔊 Sounds on. Turn off'}</button></div>
+    <div class="divider"></div>
     <h2>Backup file</h2><p class="sub">You can also save everything as a file, just in case.</p>
     <div class="row" style="margin-top:8px">
       <button class="btn ghost" data-action="export">Download backup</button>
@@ -1028,6 +1032,7 @@ document.addEventListener('click', e => {
       if (installEvt){ installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; render(); }); }
       break;
     case 'install-dismiss': S.installDismissed = true; save(); render(); break;
+    case 'toggle-sound': S.soundOff = !S.soundOff; save(); openSheet(profileSheet()); if (!S.soundOff) sfx.chimes(); break;
     case 'celebrate': celebrate(); break;
     case 'export': {
       const blob = new Blob([JSON.stringify(S,null,2)], {type:'application/json'});
@@ -1117,6 +1122,74 @@ document.addEventListener('visibilitychange', () => {
 });
 setInterval(() => { if (!document.hidden) syncNow(); }, 45000);
 setInterval(() => { if (key(today()) !== lastDay){ lastDay = key(today()); render(); } }, 60000);
+
+/* ---------- celebration sounds (synthesised with Web Audio, no files) ---------- */
+let actx = null;
+function audio(){
+  if (S.soundOff) return null;
+  try {
+    if (!actx){ const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; actx = new AC();
+      const comp = actx.createDynamicsCompressor(), vol = actx.createGain(); vol.gain.value = .9;
+      comp.connect(vol).connect(actx.destination); actx.out = comp; }
+    if (actx.state === 'suspended') actx.resume();
+    return actx;
+  } catch(e){ return null; }
+}
+function tone(a, o){
+  const st = a.currentTime + (o.t || 0), dur = o.dur || .3, osc = a.createOscillator(), g = a.createGain();
+  osc.type = o.type || 'sine';
+  osc.frequency.setValueAtTime(o.f, st);
+  if (o.f2) osc.frequency.exponentialRampToValueAtTime(o.f2, st + dur);
+  g.gain.setValueAtTime(.0001, st);
+  g.gain.exponentialRampToValueAtTime(o.vol || .15, st + (o.attack || .005));
+  g.gain.exponentialRampToValueAtTime(.0001, st + dur);
+  let node = osc;
+  if (o.lp){ const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = o.lp; node.connect(f); node = f; }
+  node.connect(g).connect(a.out);
+  osc.start(st); osc.stop(st + dur + .05);
+}
+function hiss(a, o){
+  const st = a.currentTime + (o.t || 0), dur = o.dur || .3, len = Math.ceil(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate), d = buf.getChannelData(0);
+  for (let i=0;i<len;i++) d[i] = Math.random()*2 - 1;
+  const src = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  src.buffer = buf; f.type = o.filter || 'bandpass'; f.Q.value = o.q || 1;
+  f.frequency.setValueAtTime(o.from || 1000, st);
+  if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, st + dur);
+  g.gain.setValueAtTime(.0001, st);
+  g.gain.exponentialRampToValueAtTime(o.vol || .2, st + (o.attack || .01));
+  g.gain.exponentialRampToValueAtTime(.0001, st + dur);
+  src.connect(f).connect(g).connect(a.out);
+  src.start(st); src.stop(st + dur + .05);
+}
+const sfx = {
+  // hers: chimes, pops and twinkles
+  chimes(){ const a = audio(); if (!a) return;
+    [1047,1319,1568,2093,2637,3136].forEach((f,i) => { tone(a,{f, type:'triangle', t:i*.07, dur:1.1, vol:.11}); tone(a,{f:f*2, t:i*.07, dur:.6, vol:.035}); });
+    hiss(a,{from:2000, to:9000, dur:.7, vol:.06, filter:'highpass'}); },
+  pop(){ const a = audio(); if (!a) return;
+    tone(a,{f:700, f2:180, dur:.12, vol:.22}); hiss(a,{from:3000, dur:.08, vol:.12, filter:'highpass'});
+    tone(a,{f:900, f2:220, t:.06, dur:.12, vol:.16}); },
+  twinkles(n, spread){ const a = audio(); if (!a) return;
+    for (let i=0;i<n;i++){ const f = [2093,2349,2637,3136,3520,4186][(Math.random()*6)|0]; tone(a,{f, type:'sine', t:Math.random()*spread, dur:.35, vol:.05}); } },
+  sweetChord(){ const a = audio(); if (!a) return;
+    [523,659,784,1047].forEach((f,i) => tone(a,{f, type:'triangle', t:i*.03, dur:2.2, vol:.07, attack:.04}));
+    tone(a,{f:2093, t:.25, dur:1.2, vol:.05}); },
+  // his: whoosh, metal clang, boom and a fanfare
+  whoosh(){ const a = audio(); if (!a) return; hiss(a,{from:250, to:2400, dur:.38, vol:.16, q:.8}); },
+  clang(big){ const a = audio(); if (!a) return;
+    tone(a,{f:130, f2:48, dur:.28, vol:big ? .5 : .35});
+    [880,1393,2217,2960].forEach(f => tone(a,{f, type:'triangle', dur:big ? .9 : .55, vol:big ? .07 : .05}));
+    hiss(a,{from:5000, dur:.06, vol:.1, filter:'highpass'}); },
+  boom(){ const a = audio(); if (!a) return;
+    tone(a,{f:160, f2:38, dur:.7, vol:.6}); hiss(a,{from:500, to:120, dur:.45, vol:.3, filter:'lowpass'}); },
+  fanfare(){ const a = audio(); if (!a) return;
+    const n = (f, t, dur, vol=.09) => { tone(a,{f, type:'sawtooth', t, dur, vol, lp:2200, attack:.02}); tone(a,{f:f/2, type:'triangle', t, dur, vol:vol*.8}); };
+    n(392,0,.16); n(392,.17,.16); n(392,.34,.16); n(523,.52,.5);
+    [523,659,784,1047].forEach(f => n(f, 1.05, 1.5, .06)); },
+  crowd(){ const a = audio(); if (!a) return;
+    hiss(a,{from:900, to:1400, dur:1.6, vol:.09, q:.6, attack:.25}); hiss(a,{from:2200, to:1800, dur:1.4, vol:.05, q:1.5, attack:.3}); }
+};
 
 /* ---------- celebrations ---------- */
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -1210,13 +1283,15 @@ function sparkle(p){
     burst(-10, H + 10, n, Object.assign({angle:-Math.PI/3, spread:.7, speed, gravity:.22, size:[6,13]}, girly));
     burst(W + 10, H + 10, n, Object.assign({angle:-2*Math.PI/3, spread:.7, speed, gravity:.22, size:[6,13]}, girly));
   };
+  sfx.chimes(); sfx.pop();
   cannons(70, 22);
   burst(W/2, H*.42, 60, {colors:pinks, shapes:['star','star','heart'], speed:12, gravity:.12, size:[6,14], life:2400});
-  later(500, () => rain(110, {colors:pinks, shapes:['heart','star','rect','circle'], size:[5,12]}));
-  later(1300, () => cannons(55, 20));
-  later(2300, () => { burst(W*.25, H*.3, 40, Object.assign({speed:9, gravity:.15}, girly)); burst(W*.75, H*.3, 40, Object.assign({speed:9, gravity:.15}, girly)); buzz(40); });
+  later(500, () => { sfx.twinkles(10, 2.2); rain(110, {colors:pinks, shapes:['heart','star','rect','circle'], size:[5,12]}); });
+  later(1300, () => { sfx.pop(); cannons(55, 20); });
+  later(2300, () => { burst(W*.25, H*.3, 40, Object.assign({speed:9, gravity:.15}, girly)); burst(W*.75, H*.3, 40, Object.assign({speed:9, gravity:.15}, girly)); sfx.pop(); buzz(40); });
+  later(3300, () => sfx.twinkles(8, 1.5));
   later(3300, () => rain(80, {colors:pinks, shapes:['heart','star'], size:[6,14]}));
-  later(4200, () => burst(W/2, H*.42, 70, {colors:pinks, shapes:['star','heart'], speed:14, gravity:.14, size:[7,15], life:2600}));
+  later(4200, () => { sfx.sweetChord(); burst(W/2, H*.42, 70, {colors:pinks, shapes:['star','heart'], speed:14, gravity:.14, size:[7,15], life:2600}); });
   later(8500, endCelebration);
 }
 
@@ -1244,9 +1319,10 @@ function muscleUp(p){
     lock:  {elbow:[151,61], shoulder:[151,42],  head:[156,26],  hip:[148,82],  knee:[154,106], foot:[150,130]}
   };
   const HAND = [150,80], REPS = 3;
-  const seq = [['hang','hang',300]], locks = [];
+  const seq = [['hang','hang',300]], locks = [], pulls = [];
   let total = 300;
   for (let r=0;r<REPS;r++){
+    pulls.push(total);
     for (const s of [['hang','pull',520],['pull','trans',300],['trans','lock',360]]){ seq.push(s); total += s[2]; }
     locks.push(total);
     if (r < REPS-1){ seq.push(['lock','lock',420], ['lock','hang',480]); total += 900; }
@@ -1268,6 +1344,7 @@ function muscleUp(p){
   function finale(){
     const W = window.innerWidth, H = window.innerHeight;
     $('#mu-stamp').classList.add('on');
+    sfx.boom(); later(250, () => sfx.fanfare()); later(700, () => sfx.crowd());
     ['mu-h3','mu-p','mu-stats'].forEach((id,i) => later(150 + i*120, () => $('#'+id).classList.add('on')));
     burst(-10, H + 10, 80, Object.assign({angle:-Math.PI/3, spread:.7, speed:23, gravity:.24, size:[6,13]}, brand));
     burst(W + 10, H + 10, 80, Object.assign({angle:-2*Math.PI/3, spread:.7, speed:23, gravity:.24, size:[6,13]}, brand));
@@ -1282,7 +1359,7 @@ function muscleUp(p){
     const b = $('#mu-box'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
     const [x,y] = barPoint();
     burst(x, y, last ? 70 : 35, Object.assign({speed:last ? 14 : 9, gravity:.32, size:[4,10]}, brand));
-    buzz(last ? 120 : 50);
+    sfx.clang(last); buzz(last ? 120 : 50);
     if (last) later(250, finale);
   }
   if (reduced){
@@ -1290,9 +1367,10 @@ function muscleUp(p){
     $('#mu-stamp').classList.add('on'); ['mu-h3','mu-p','mu-stats'].forEach(id => $('#'+id).classList.add('on'));
     later(6000, endCelebration); return;
   }
-  const t0 = performance.now(); let fired = 0;
+  const t0 = performance.now(); let fired = 0, pulled = 0;
   function frame(now){
     let el = now - t0, i = 0;
+    while (pulled < pulls.length && el >= pulls[pulled]){ pulled++; sfx.whoosh(); }
     while (fired < locks.length && el >= locks[fired]) lockout(fired++);
     while (i < seq.length-1 && el > seq[i][2]){ el -= seq[i][2]; i++; }
     const [a,b,dur] = seq[i], t = ease(Math.min(1, el/dur)), pose = {};

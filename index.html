@@ -7,8 +7,11 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Kikole">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Kikole Habits</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -200,6 +203,9 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
 .sync-line{font-size:13px;color:var(--muted);margin:-6px 0 14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .sync-line .link-btn{margin:0}
 .invite{font-size:14px}
+.install{position:relative;margin-bottom:12px;padding-right:44px;font-size:14px;border-color:var(--accent)}
+.install p{margin:4px 0 10px}
+.install .x{position:absolute;top:6px;right:6px}
 .pitem .btn{flex:none}
 input[readonly]{font-size:13px;color:var(--muted)}
 
@@ -532,7 +538,7 @@ function todayView(){
   const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const all = myHabits();
   const hs = all.filter(h => scheduled(h,t));
-  let html = `<p class="eyebrow">${fmtLong(t)}</p><h1>${greet}, ${esc(p.name)}</h1>${quoteCard()}`;
+  let html = `<p class="eyebrow">${fmtLong(t)}</p><h1>${greet}, ${esc(p.name)}</h1>${installCard()}${quoteCard()}`;
   if (!all.length){
     return html + `<div class="empty"><span class="em">🌱</span>No habits yet. Add the first one you want to build.<div class="add-row"><button class="btn" data-action="add-habit">+ Add a habit</button></div></div>`;
   }
@@ -676,6 +682,25 @@ function habitsView(){
     html += `</div>`;
   }
   return html;
+}
+
+/* ---------- install as an app ---------- */
+let installEvt = null; // Android/Chrome hands us this when the app can be installed
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; render(); });
+window.addEventListener('appinstalled', () => { installEvt = null; render(); });
+const standalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function installCard(){
+  if (standalone() || S.installDismissed) return '';
+  const x = `<button class="icon-btn x" data-action="install-dismiss" aria-label="Hide">✕</button>`;
+  if (installEvt) return `<div class="card install">${x}<b>📲 Install Kikole</b>
+    <p class="muted">Put it on your home screen so it opens like an app.</p>
+    <button class="btn small" data-action="install">Install app</button></div>`;
+  if (isIOS()) return `<div class="card install">${x}<b>📲 Add Kikole to your Home Screen</b>
+    <p class="muted">In Safari, tap the <b>Share</b> button <span aria-hidden="true">⬆︎</span>, then <b>Add to Home Screen</b>.</p></div>`;
+  if (/android/i.test(navigator.userAgent)) return `<div class="card install">${x}<b>📲 Add Kikole to your home screen</b>
+    <p class="muted">In Chrome, tap the <b>⋮</b> menu, then <b>Install app</b> or <b>Add to Home screen</b>.</p></div>`;
+  return '';
 }
 
 function syncStatus(){
@@ -879,6 +904,10 @@ document.addEventListener('click', e => {
     case 'leave-space':
       if (confirm('Stop sharing on this phone? Your own habits stay here, and your partner disappears from this phone.')){ leaveSpace(); openSheet(syncSheet()); render(); }
       break;
+    case 'install':
+      if (installEvt){ installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; render(); }); }
+      break;
+    case 'install-dismiss': S.installDismissed = true; save(); render(); break;
     case 'celebrate': celebrate(); break;
     case 'export': {
       const blob = new Blob([JSON.stringify(S,null,2)], {type:'application/json'});
@@ -1080,6 +1109,7 @@ if (jm){
 }
 render();
 syncNow();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>

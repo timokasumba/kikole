@@ -196,6 +196,46 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
 .check-line{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px}
 .check-line input{width:20px;height:20px;accent-color:var(--accent)}
 
+/* stats + money */
+.segbar{display:flex;background:var(--surface-2);border-radius:12px;padding:4px;margin:0 0 16px}
+.segbar button{flex:1;border:0;background:none;padding:9px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--muted)}
+.segbar button.on{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.money-hero{padding:18px}
+.money-total{font-family:"DM Serif Display",Georgia,serif;font-size:38px;line-height:1.1;margin:4px 0 12px;color:var(--brand);overflow-wrap:anywhere}
+.meter.big{height:12px}
+.meter.warn i{background:var(--mustard)}
+.meter.over i{background:var(--warn)}
+.budget-line{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.budget-line b{color:var(--text)}
+.budget-line .over-txt{color:var(--warn)}
+.money-actions{margin-top:14px}
+.day-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:18px 2px 8px}
+.exp-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 14px;cursor:pointer;min-height:56px}
+.exp-ico{width:36px;height:36px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:18px;flex:none}
+.exp-txt{flex:1;min-width:0}
+.exp-txt b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.exp-txt span{font-size:12px;color:var(--muted)}
+.exp-amt{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.amt-input{font-size:26px!important;font-weight:700;font-variant-numeric:tabular-nums}
+.cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.cats label{position:relative}
+.cats input{position:absolute;opacity:0;pointer-events:none}
+.cats span{display:block;text-align:center;padding:9px 4px;border-radius:12px;border:1px solid var(--line);font-size:12px;font-weight:600;cursor:pointer;line-height:1.2}
+.cats span em{display:block;font-style:normal;font-size:20px;margin-bottom:2px}
+.cats input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.cats input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+.two-even{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+input[type=date],select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px;min-height:48px}
+
+/* reminders */
+.slots{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.slot{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--bg)}
+.sw-line{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer}
+.sw-line input{width:20px;height:20px;accent-color:var(--accent);flex:none}
+.sw-line b{display:block;font-size:14px}
+.sw-line small{display:block;font-size:12px;color:var(--muted)}
+input[type=time]{padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--text);font:inherit;font-size:16px;min-height:44px}
+
 /* together */
 .person{margin-bottom:12px}
 .p-head{display:flex;gap:12px;align-items:center}
@@ -293,8 +333,8 @@ input[readonly]{font-size:13px;color:var(--muted)}
 <nav class="tabs" id="tabs" hidden>
   <div class="inner">
     <button data-action="tab" data-tab="today"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Today</button>
-    <button data-action="tab" data-tab="week"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Week</button>
-    <button data-action="tab" data-tab="month"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Month</button>
+    <button data-action="tab" data-tab="stats"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Stats</button>
+    <button data-action="tab" data-tab="money"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="14" rx="3"/><path d="M2 11h20M16 15.5h2M6 6l9-3 1.5 3"/></svg>Money</button>
     <button data-action="tab" data-tab="together"><svg viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg>Together</button>
     <button data-action="tab" data-tab="habits"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Habits</button>
   </div>
@@ -382,15 +422,17 @@ function load(){ try { const r = localStorage.getItem(STORE); if (r) return JSON
 let S = load() || {profiles:[], active:null, habits:[]};
 if (!Array.isArray(S.profiles)) S.profiles = [];
 if (!Array.isArray(S.habits)) S.habits = [];
+if (!Array.isArray(S.expenses)) S.expenses = [];
 // sync: code = shared-space secret, owned = people tracked on THIS phone (others are partners, read-only here)
 if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
 function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} }
-const ui = {tab:'today', weekOffset:0, monthOffset:0, quoteShift:0};
+const ui = {tab:'today', stats:'week', weekOffset:0, monthOffset:0, moneyOffset:0, quoteShift:0};
 
 const isOwned = id => S.sync.owned.includes(id);
 const profile = () => S.profiles.find(p => p.id === S.active);
 const habitsOf = pid => S.habits.filter(h => h.profileId === pid);
 const myHabits = () => habitsOf(S.active);
+const expensesOf = pid => S.expenses.filter(e => e.profileId === pid);
 // a person's data changed on this phone: stamp it and sync soon
 function touch(pid){
   const p = S.profiles.find(x => x.id === pid); if (!p) return;
@@ -452,7 +494,9 @@ function newCode(){
 }
 function payload(p){
   return {id:p.id, name:p.name, style:p.style, updatedAt:p.updatedAt || 0,
-    habits: habitsOf(p.id).map(h => { const c = Object.assign({}, h); delete c.profileId; return c; })};
+    habits: habitsOf(p.id).map(h => { const c = Object.assign({}, h); delete c.profileId; return c; }),
+    money: {currency:p.currency || 'UGX', budget:p.budget || 0, noSpend:p.noSpend || {},
+      expenses: expensesOf(p.id).map(e => { const c = Object.assign({}, e); delete c.profileId; return c; })}};
 }
 function queueSync(){ if (!S.sync.code) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1200); }
 async function syncNow(){
@@ -467,13 +511,16 @@ async function syncNow(){
     for (const m of list){
       const local = S.profiles.find(p => p.id === m.id);
       if (local && (local.updatedAt || 0) >= (m.updatedAt || 0)) continue; // ours is newer or the same
-      if (local) Object.assign(local, {name:m.name, style:m.style, updatedAt:m.updatedAt});
-      else S.profiles.push({id:m.id, name:m.name, style:m.style, updatedAt:m.updatedAt});
+      const money = m.money || {};
+      const fields = {name:m.name, style:m.style, updatedAt:m.updatedAt, currency:money.currency || 'UGX', budget:money.budget || 0, noSpend:money.noSpend || {}};
+      if (local) Object.assign(local, fields);
+      else S.profiles.push(Object.assign({id:m.id}, fields));
       S.habits = S.habits.filter(h => h.profileId !== m.id).concat((m.habits || []).map(h => Object.assign({}, h, {profileId:m.id})));
+      S.expenses = S.expenses.filter(e => e.profileId !== m.id).concat((money.expenses || []).map(e => Object.assign({}, e, {profileId:m.id})));
     }
     // partners removed from the space disappear here too
     const gone = S.profiles.filter(p => !isOwned(p.id) && !remote.has(p.id)).map(p => p.id);
-    if (gone.length){ S.profiles = S.profiles.filter(p => !gone.includes(p.id)); S.habits = S.habits.filter(h => !gone.includes(h.profileId)); }
+    if (gone.length){ S.profiles = S.profiles.filter(p => !gone.includes(p.id)); S.habits = S.habits.filter(h => !gone.includes(h.profileId)); S.expenses = S.expenses.filter(e => !gone.includes(e.profileId)); }
     for (const id of S.sync.owned){
       const p = S.profiles.find(x => x.id === id), m = remote.get(id);
       if (p && (!m || (p.updatedAt || 0) > (m.updatedAt || 0))) await rpc('kikole_push', {p_secret:code, p_member:payload(p)});
@@ -505,6 +552,7 @@ function leaveSpace(){
   const partners = S.profiles.filter(p => !isOwned(p.id)).map(p => p.id);
   S.profiles = S.profiles.filter(p => isOwned(p.id));
   S.habits = S.habits.filter(h => !partners.includes(h.profileId));
+  S.expenses = S.expenses.filter(e => !partners.includes(e.profileId));
   save();
 }
 const inviteLink = () => location.origin + location.pathname + '#join=' + S.sync.code;
@@ -568,7 +616,8 @@ function render(){
   if (!p){ $('#view').innerHTML = welcomeView(); return; }
   $('#who').innerHTML = `<span class="avatar">${esc(p.name.slice(0,1).toUpperCase())}</span>${esc(p.name)} <span aria-hidden="true">${p.style==='muscle'?'💪':'✨'}</span>`;
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const v = {today:todayView, week:weekView, month:monthView, together:togetherView, habits:habitsView}[ui.tab];
+  if (ui.tab === 'week' || ui.tab === 'month'){ ui.stats = ui.tab; ui.tab = 'stats'; }
+  const v = {today:todayView, stats:statsView, money:moneyView, together:togetherView, habits:habitsView}[ui.tab] || todayView;
   $('#view').innerHTML = v();
 }
 
@@ -861,6 +910,204 @@ function syncSheet(){
     <div class="row"><button class="btn danger" data-action="leave-space">Stop sharing on this phone</button><button class="btn ghost" data-action="close-sheet">Close</button></div></div>`;
 }
 
+
+
+/* ---------- habit reminders (web push) ---------- */
+const SLOTS = [
+  ['morning', '🌅 Morning', '07:00', 'Morning and all-day habits'],
+  ['afternoon', '☀️ Afternoon', '13:00', 'Afternoon habits'],
+  ['evening', '🌙 Evening', '19:00', 'Evening habits'],
+  ['last', '🔥 Last call', '21:00', 'Anything still not ticked']
+];
+const defaultSlots = () => Object.fromEntries(SLOTS.map(([id,, time]) => [id, {on:true, time}]));
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+function b64ToBytes(b64){
+  const pad = '='.repeat((4 - b64.length % 4) % 4), raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+async function swReady(){
+  if (!navigator.serviceWorker.controller && !(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register('sw.js');
+  return navigator.serviceWorker.ready;
+}
+async function saveReminders(sub){
+  if (!S.sync.code) await ensureBackup();
+  if (!S.sync.code) throw new Error('offline');
+  await rpc('kikole_push', {p_secret:S.sync.code, p_member:payload(profile())});
+  await rpc('kikole_push_subscribe', {p_secret:S.sync.code, p_member_id:S.active, p_sub:sub.toJSON(),
+    p_tz:Intl.DateTimeFormat().resolvedOptions().timeZone || 'Africa/Kampala', p_slots:S.reminders.slots});
+}
+async function turnOnReminders(){
+  if (await Notification.requestPermission() !== 'granted') throw new Error('denied');
+  const key = await rpc('kikole_vapid_public', {});
+  const reg = await swReady();
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToBytes(key)});
+  S.reminders = {on:true, endpoint:sub.endpoint, member:S.active, slots:(S.reminders && S.reminders.slots) || defaultSlots()};
+  save();
+  await saveReminders(sub);
+  reg.showNotification('Kikole reminders are on \u2713', {body:'We\u2019ll nudge you about habits you haven\u2019t ticked yet.', icon:'icons/icon-192.png', tag:'kikole-on'});
+}
+async function updateReminders(){
+  const reg = await swReady(), sub = await reg.pushManager.getSubscription();
+  if (!sub) throw new Error('no subscription');
+  S.reminders.member = S.active; save();
+  await saveReminders(sub);
+}
+async function turnOffReminders(){
+  try {
+    const reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+    if (sub){ if (S.sync.code) await rpc('kikole_push_unsubscribe', {p_secret:S.sync.code, p_endpoint:sub.endpoint}).catch(() => {}); await sub.unsubscribe(); }
+  } finally { S.reminders = Object.assign({}, S.reminders, {on:false}); save(); }
+}
+function reminderSection(){
+  const r = S.reminders || {}, p = profile();
+  let body;
+  if (isIOS() && !standalone()) body = `<p class="sub">On iPhone, reminders work once Kikole is on your Home Screen. In Safari tap <b>Share</b>, then <b>Add to Home Screen</b>, open Kikole from there and turn reminders on.</p>`;
+  else if (!pushSupported()) body = `<p class="sub">This browser can\u2019t show reminders. Open Kikole in Chrome (Android) or from your Home Screen (iPhone).</p>`;
+  else if (Notification.permission === 'denied') body = `<p class="sub">Notifications are blocked for Kikole. Allow them in your phone\u2019s settings, then come back here.</p>`;
+  else if (!r.on) body = `<p class="sub">Get a gentle nudge at the times you choose, only about habits you haven\u2019t ticked yet.</p>
+    <div class="row" style="margin-top:8px"><button class="btn" data-action="reminders-on">🔔 Turn on reminders</button></div>`;
+  else {
+    const slots = r.slots || defaultSlots();
+    body = `<p class="sub">Reminders for <b>${esc((S.profiles.find(x => x.id === r.member) || p).name)}</b> on this phone. Only sent if something is still to do.</p>
+      <form data-form="reminders" class="slots">${SLOTS.map(([id, label, , hint]) => `<div class="slot">
+        <label class="sw-line"><input type="checkbox" name="on_${id}" ${slots[id] && slots[id].on ? 'checked' : ''}><span><b>${label}</b><small>${hint}</small></span></label>
+        <input type="time" name="t_${id}" value="${esc((slots[id] && slots[id].time) || '07:00')}" aria-label="${label} time"></div>`).join('')}
+        <p class="err" data-err></p>
+        <div class="row" style="margin-top:6px"><button type="button" class="btn ghost" data-action="reminders-off">Turn off</button><button type="submit" class="btn">Save times</button></div>
+      </form>`;
+  }
+  return `<h2>Reminders</h2>${body}<div class="divider"></div>`;
+}
+
+/* ---------- stats (week + month) ---------- */
+function statsView(){
+  const tabs = `<div class="segbar" role="tablist">
+    <button role="tab" aria-selected="${ui.stats==='week'}" class="${ui.stats==='week'?'on':''}" data-action="stats-mode" data-mode="week">Week</button>
+    <button role="tab" aria-selected="${ui.stats==='month'}" class="${ui.stats==='month'?'on':''}" data-action="stats-mode" data-mode="month">Month</button></div>`;
+  const body = ui.stats === 'month' ? monthView() : weekView();
+  return body.replace(/^<h1>[^<]*<\/h1>/, `<h1>Your stats</h1>${tabs}`);
+}
+
+/* ---------- money: spending tracker ---------- */
+const CATS = [
+  ['food','Food','🍲'], ['transport','Transport','🚕'], ['airtime','Airtime & data','📱'], ['bills','Bills','💡'],
+  ['rent','Rent','🏠'], ['shopping','Shopping','🛍️'], ['fun','Fun','🎉'], ['health','Health','💊'],
+  ['family','Family & gifts','🎁'], ['giving','Church & giving','🙏'], ['business','Business','💼'], ['other','Other','📦']
+];
+const CURRENCIES = ['UGX','KES','TZS','RWF','USD','EUR','GBP'];
+const catOf = id => CATS.find(c => c[0] === id) || CATS[CATS.length-1];
+function fmtMoney(n, cur){
+  const whole = ['UGX','KES','TZS','RWF'].includes(cur);
+  return `${cur} ${Number(n || 0).toLocaleString(undefined, {maximumFractionDigits: whole ? 0 : 2, minimumFractionDigits: whole ? 0 : (n % 1 ? 2 : 0)})}`;
+}
+const parseAmount = raw => { const n = parseFloat(String(raw).replace(/[^\d.]/g, '')); return isFinite(n) ? Math.round(n*100)/100 : 0; };
+function dayLabel(k){
+  const t = today();
+  if (k === key(t)) return 'Today';
+  if (k === key(addDays(t,-1))) return 'Yesterday';
+  return parse(k).toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'});
+}
+// logging money (or a no-spend day) ticks a "spending" habit for that day
+function tickSpendingHabit(k){
+  const d = parse(k);
+  const h = myHabits().find(h => /spend|expens|money|budget|pesa|sente/i.test(h.name) && scheduled(h,d) && !isDone(h,k));
+  if (!h) return null;
+  h.done = h.done || {}; h.done[k] = 1;
+  return h;
+}
+function moneyView(){
+  const p = profile(), cur = p.currency || 'UGX', t = today(), tk = key(t);
+  const first = new Date(t.getFullYear(), t.getMonth() + ui.moneyOffset, 1), ym = key(first).slice(0,7);
+  const thisMonth = ui.moneyOffset === 0;
+  const dim = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
+  const ex = expensesOf(S.active).filter(e => e.date.startsWith(ym)).sort((a,b) => b.date.localeCompare(a.date) || (b.ts||0) - (a.ts||0));
+  const total = ex.reduce((s,e) => s + e.amt, 0);
+  const todayTotal = ex.filter(e => e.date === tk).reduce((s,e) => s + e.amt, 0);
+  const avg = total / (thisMonth ? t.getDate() : dim);
+  const budget = p.budget || 0;
+  const label = first.toLocaleDateString(undefined, {month:'long', year:'numeric'});
+  let html = `<h1>Money</h1>
+    <div class="seg-nav"><button class="icon-btn" data-action="money-prev" aria-label="Previous month">${ICON.left}</button>
+    <strong>${label}</strong>
+    <button class="icon-btn" data-action="money-next" aria-label="Next month" ${thisMonth?'disabled style="visibility:hidden"':''}>${ICON.right}</button></div>
+    <div class="card money-hero">
+      <div class="muted">Spent ${thisMonth ? 'this month' : 'in ' + first.toLocaleDateString(undefined,{month:'long'})}</div>
+      <div class="money-total">${fmtMoney(total, cur)}</div>`;
+  if (budget){
+    const f = total / budget, over = total > budget;
+    html += `<div class="meter big ${over ? 'over' : f > .85 ? 'warn' : ''}"><i style="width:${Math.min(100, f*100)}%"></i></div>
+      <div class="budget-line"><span>${over ? `<b class="over-txt">${fmtMoney(total - budget, cur)} over</b>` : `<b>${fmtMoney(budget - total, cur)}</b> left`} of ${fmtMoney(budget, cur)}</span>
+      <button class="link-btn" data-action="open-budget">Edit budget</button></div>`;
+  } else {
+    html += `<button class="link-btn" data-action="open-budget">Set a monthly budget</button>`;
+  }
+  html += `</div>
+    <div class="stats" style="margin-top:8px">
+      <div class="stat"><b>${thisMonth ? fmtMoney(todayTotal, cur).replace(cur + ' ', '') : ex.length}</b><span>${thisMonth ? 'today' : 'entries'}</span></div>
+      <div class="stat"><b>${fmtMoney(avg, cur).replace(cur + ' ', '')}</b><span>daily average</span></div>
+      <div class="stat"><b>${new Set(ex.map(e => e.date)).size}</b><span>days with spending</span></div>
+    </div>`;
+  if (thisMonth){
+    const noSpendToday = p.noSpend && p.noSpend[tk];
+    html += `<div class="row money-actions"><button class="btn" data-action="add-expense">+ Add spending</button>
+      ${todayTotal || noSpendToday ? '' : `<button class="btn ghost" data-action="no-spend">No spending today</button>`}</div>`;
+  }
+  if (!ex.length){
+    return html + `<div class="empty"><span class="em">🪙</span>${thisMonth ? 'Nothing logged yet this month. Every shilling counts, log your first one.' : 'Nothing was logged this month.'}</div>`;
+  }
+  const byCat = {};
+  ex.forEach(e => byCat[e.cat] = (byCat[e.cat] || 0) + e.amt);
+  const cats = Object.entries(byCat).sort((a,b) => b[1] - a[1]);
+  html += `<h2>Where it went</h2><div class="card rates">${cats.map(([c,v]) => { const cc = catOf(c); return `<div class="rate">
+      <span class="r-n">${cc[2]} ${esc(cc[1])}</span><span class="r-v">${fmtMoney(v, cur)} · ${Math.round(v/total*100)}%</span>
+      <div class="meter"><i style="width:${v/cats[0][1]*100}%"></i></div></div>`; }).join('')}</div>`;
+  html += `<h2>History</h2>`;
+  const days = [...new Set(ex.map(e => e.date))];
+  for (const k of days){
+    const list = ex.filter(e => e.date === k);
+    html += `<div class="day-head"><span>${dayLabel(k)}</span><span>${fmtMoney(list.reduce((s,e) => s + e.amt, 0), cur)}</span></div><div class="list">`;
+    for (const e of list){
+      const cc = catOf(e.cat);
+      html += `<button class="exp-row" data-action="edit-expense" data-id="${e.id}"><span class="exp-ico">${cc[2]}</span>
+        <span class="exp-txt"><b>${esc(e.note || cc[1])}</b>${e.note ? `<span>${esc(cc[1])}</span>` : ''}</span>
+        <span class="exp-amt">${fmtMoney(e.amt, cur)}</span></button>`;
+    }
+    html += `</div>`;
+  }
+  return html;
+}
+function expenseForm(e){
+  const isNew = !e, cur = profile().currency || 'UGX';
+  e = e || {amt:'', cat:'food', note:'', date:key(today())};
+  return `<form data-form="expense" data-id="${isNew ? '' : e.id}"><h3>${isNew ? 'Add spending' : 'Edit spending'}</h3>
+    <label class="f" for="eamt">Amount (${esc(cur)})</label>
+    <input type="text" id="eamt" name="amt" class="amt-input" inputmode="decimal" autocomplete="off" placeholder="0" value="${e.amt ? e.amt : ''}" required>
+    <label class="f">Category</label>
+    <div class="cats">${CATS.map(c => `<label><input type="radio" name="cat" value="${c[0]}" ${e.cat === c[0] ? 'checked' : ''}><span><em>${c[2]}</em>${esc(c[1])}</span></label>`).join('')}</div>
+    <div class="two-even">
+      <div><label class="f" for="enote">Note <span class="muted">(optional)</span></label><input type="text" id="enote" name="note" maxlength="60" value="${esc(e.note || '')}" placeholder="Lunch, boda to work…" autocomplete="off"></div>
+      <div><label class="f" for="edate">Date</label><input type="date" id="edate" name="date" value="${e.date}" max="${key(today())}" required></div>
+    </div>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="delete-expense" data-id="${e.id}">Delete</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button>
+      <button type="submit" class="btn">${isNew ? 'Add' : 'Save'}</button>
+    </div></form>`;
+}
+function budgetForm(){
+  const p = profile(), cur = p.currency || 'UGX';
+  return `<form data-form="budget"><h3>Monthly budget</h3>
+    <p class="sub">How much do you want to spend at most each month? Leave it empty for no budget.</p>
+    <div class="two-even">
+      <div><label class="f" for="bamt">Budget</label><input type="text" id="bamt" name="budget" class="amt-input" inputmode="decimal" autocomplete="off" placeholder="0" value="${p.budget || ''}"></div>
+      <div><label class="f" for="bcur">Currency</label><select id="bcur" name="currency">${CURRENCIES.map(c => `<option ${c === cur ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+    </div>
+    <p class="err" data-err></p>
+    <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">Save</button></div></form>`;
+}
+
 /* ---------- sheets ---------- */
 function openSheet(html){ $('#sheet-body').innerHTML = html; $('#sheet').hidden = false; const f = $('#sheet-body input[type=text]:not([readonly]):not([data-nofocus]), #sheet-body input[type=email]'); if (f && !f.value) setTimeout(() => f.focus(), 50); }
 function closeSheet(){ $('#sheet').hidden = true; $('#sheet-body').innerHTML = ''; }
@@ -919,6 +1166,7 @@ function profileSheet(){
       : `<p class="sub">⚠️ Not backed up online yet${S.sync.error ? ' (you seem to be offline)' : ''}.</p>
          <div class="row" style="margin-top:8px"><button class="btn" data-action="backup-now">Back up now</button></div>`}
     <div class="divider"></div>
+    ${reminderSection()}
     <h2>Celebration sounds</h2>
     <p class="sub">Chimes, whooshes and a fanfare when you finish the day. On iPhone, sounds follow the silent switch.</p>
     <div class="row" style="margin-top:8px"><button class="btn ghost" data-action="toggle-sound">${S.soundOff ? '🔇 Sounds off. Turn on' : '🔊 Sounds on. Turn off'}</button></div>
@@ -960,6 +1208,35 @@ document.addEventListener('click', e => {
       break;
     }
     case 'quote-next': ui.quoteShift++; render(); break;
+    case 'stats-mode': ui.stats = el.dataset.mode; render(); break;
+    case 'reminders-on':
+      el.disabled = true; el.textContent = 'Turning on…';
+      turnOnReminders().then(() => { toast('Reminders are on ✓'); openSheet(profileSheet()); })
+        .catch(e => { alert(e.message === 'denied' ? 'Kikole needs permission to send notifications. Allow it and try again.' : 'Couldn’t turn on reminders. Check your internet and try again.'); openSheet(profileSheet()); });
+      break;
+    case 'reminders-off':
+      turnOffReminders().then(() => { toast('Reminders off'); openSheet(profileSheet()); });
+      break;
+    case 'money-prev': ui.moneyOffset--; render(); break;
+    case 'money-next': if (ui.moneyOffset < 0) ui.moneyOffset++; render(); break;
+    case 'add-expense': openSheet(expenseForm(null)); break;
+    case 'edit-expense': openSheet(expenseForm(S.expenses.find(x => x.id === id))); break;
+    case 'delete-expense': {
+      const x = S.expenses.find(q => q.id === id);
+      if (x && confirm(`Delete ${fmtMoney(x.amt, profile().currency || 'UGX')}${x.note ? ' (' + x.note + ')' : ''}?`)){ S.expenses = S.expenses.filter(q => q.id !== id); touch(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'open-budget': openSheet(budgetForm()); break;
+    case 'no-spend': {
+      const p = profile(), tk = key(today()), before = dayStats(today());
+      p.noSpend = p.noSpend || {}; p.noSpend[tk] = 1;
+      const h = tickSpendingHabit(tk);
+      touch(p.id); render();
+      toast(h ? `No-spend day! "${h.name}" ticked ✓` : 'No-spend day logged ✓');
+      const after = dayStats(today());
+      if (h && after.total && after.done === after.total && before.done !== before.total) celebrate();
+      break;
+    }
     case 'week-prev': ui.weekOffset--; render(); break;
     case 'week-next': if (ui.weekOffset < 0) ui.weekOffset++; render(); break;
     case 'month-prev': ui.monthOffset--; render(); break;
@@ -979,6 +1256,7 @@ document.addEventListener('click', e => {
       if (S.sync.owned.length > 1 && confirm(`Remove ${p.name} and all their habits${S.sync.code ? ' (here and in the shared space)' : ' from this device'}?`)){
         if (S.sync.code) rpc('kikole_remove', {p_secret:S.sync.code, p_id:p.id}).catch(() => {});
         S.habits = S.habits.filter(h => h.profileId !== p.id);
+        S.expenses = S.expenses.filter(e => e.profileId !== p.id);
         S.profiles = S.profiles.filter(x => x.id !== p.id);
         S.sync.owned = S.sync.owned.filter(x => x !== p.id);
         S.active = S.sync.owned[0]; save(); closeSheet(); render();
@@ -1070,6 +1348,41 @@ document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
   const fd = new FormData(f), kind = f.dataset.form;
   const err = m => { const x = f.querySelector('[data-err]'); if (x) x.textContent = m; };
+  if (kind === 'expense'){
+    const amt = parseAmount(fd.get('amt'));
+    if (!(amt > 0)){ err('Enter how much you spent.'); return; }
+    const date = (fd.get('date') || key(today())).toString();
+    const data = {amt, cat:(fd.get('cat') || 'other').toString(), note:(fd.get('note') || '').toString().trim(), date};
+    const id = f.dataset.id, tk = key(today()), before = dayStats(today());
+    if (id) Object.assign(S.expenses.find(x => x.id === id), data);
+    else S.expenses.push(Object.assign({id:uid(), profileId:S.active, ts:Date.now()}, data));
+    const p = profile(); if (p.noSpend && p.noSpend[date]) delete p.noSpend[date];
+    const h = id ? null : tickSpendingHabit(date);
+    touch(S.active); closeSheet(); render();
+    toast(h ? `Logged. "${h.name}" ticked ✓` : (id ? 'Saved ✓' : 'Logged ✓'));
+    const after = dayStats(today());
+    if (h && date === tk && after.total && after.done === after.total && before.done !== before.total) celebrate();
+    return;
+  }
+  if (kind === 'reminders'){
+    const slots = {};
+    for (const [id] of SLOTS){
+      const t = (fd.get('t_' + id) || '').toString();
+      slots[id] = {on: fd.get('on_' + id) === 'on', time: /^\d\d:\d\d$/.test(t) ? t : '07:00'};
+    }
+    S.reminders.slots = slots; save();
+    err('Saving…');
+    updateReminders().then(() => { toast('Reminder times saved ✓'); openSheet(profileSheet()); })
+      .catch(() => err('Couldn’t save. Check your internet and try again.'));
+    return;
+  }
+  if (kind === 'budget'){
+    const p = profile();
+    p.budget = parseAmount(fd.get('budget'));
+    p.currency = (fd.get('currency') || 'UGX').toString();
+    touch(p.id); closeSheet(); render();
+    return;
+  }
   if (kind === 'restore'){
     const code = codeFrom(fd.get('code') || '');
     if (code.length < 20){ err('That doesn’t look like a Kikole link.'); return; }
@@ -1398,7 +1711,7 @@ if (jm){
 render();
 syncNow();
 ensureBackup();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>
 </body>

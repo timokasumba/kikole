@@ -1,5 +1,5 @@
 // Kikole service worker: lets the app open offline. Always tries the network first so updates show up.
-const CACHE = 'kikole-v2';
+const CACHE = 'kikole-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -23,4 +23,28 @@ self.addEventListener('fetch', e => {
       return res;
     }).catch(() => caches.match(req, {ignoreSearch: true}).then(r => r || caches.match('./index.html')))
   );
+});
+
+// habit reminders sent by the Kikole server
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = {body: e.data ? e.data.text() : ''}; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Kikole', {
+    body: d.body || 'Time for your habits.',
+    tag: d.tag || 'kikole',
+    renotify: true,
+    icon: 'icons/icon-192.png',
+    badge: 'icons/favicon-64.png',
+    data: {url: d.url || './'}
+  }));
+});
+
+// tapping a reminder opens (or focuses) the app
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = new URL((e.notification.data && e.notification.data.url) || './', self.location.href).href;
+  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+    for (const c of list) if (c.url.startsWith(self.registration.scope)) return c.focus();
+    return self.clients.openWindow(url);
+  }));
 });

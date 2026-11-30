@@ -168,6 +168,7 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
 .two{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg label{flex:1;position:relative;min-width:0}
+.seg.grid2{display:grid;grid-template-columns:1fr 1fr}
 .seg input{position:absolute;opacity:0;pointer-events:none}
 .seg span{display:block;text-align:center;padding:10px 6px;border-radius:12px;border:1px solid var(--line);font-weight:600;font-size:14px;cursor:pointer;user-select:none}
 .seg input:checked+span{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
@@ -273,12 +274,13 @@ const DAY = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DAY1 = ['S','M','T','W','T','F','S'];
 const ORDER = [1,2,3,4,5,6,0]; // week starts Monday
 const CLUSTERS = [
+  {id:'allday', label:'All day', icon:'🔁'},
   {id:'morning', label:'Morning', icon:'🌅'},
   {id:'afternoon', label:'Afternoon', icon:'☀️'},
   {id:'evening', label:'Evening', icon:'🌙'}
 ];
 const STARTERS = [
-  {name:'Drink 2L of water', emoji:'💧', cluster:'morning'},
+  {name:'Drink 2L of water', emoji:'💧', cluster:'allday'},
   {name:'Pray / reflect 10 min', emoji:'🙏', cluster:'morning'},
   {name:'Move for 30 minutes', emoji:'🏃', cluster:'afternoon'},
   {name:'Read 10 pages', emoji:'📖', cluster:'evening'},
@@ -832,7 +834,7 @@ function habitForm(h){
       <div><label class="f" for="hemoji">Emoji</label><input type="text" id="hemoji" name="emoji" maxlength="4" value="${esc(h.emoji||'')}" placeholder="📖" autocomplete="off"></div>
     </div>
     <label class="f">Time of day</label>
-    <div class="seg">${CLUSTERS.map(c => `<label><input type="radio" name="cluster" value="${c.id}" ${h.cluster===c.id?'checked':''}><span>${c.icon} ${c.label}</span></label>`).join('')}</div>
+    <div class="seg grid2">${CLUSTERS.map(c => `<label><input type="radio" name="cluster" value="${c.id}" ${h.cluster===c.id?'checked':''}><span>${c.icon} ${c.label}</span></label>`).join('')}</div>
     <label class="f">How often</label>
     <div class="seg">
       <label><input type="radio" name="freq" value="daily" ${daily?'checked':''}><span>Every day</span></label>

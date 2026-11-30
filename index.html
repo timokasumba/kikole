@@ -182,6 +182,27 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
 .check-line{display:flex;gap:10px;align-items:center;margin-top:16px;font-size:14px}
 .check-line input{width:20px;height:20px;accent-color:var(--accent)}
 
+/* together */
+.person{margin-bottom:12px}
+.p-head{display:flex;gap:12px;align-items:center}
+.p-head .grow{flex:1;min-width:0}
+.p-head b{display:block;font-size:16px;overflow-wrap:anywhere}
+.muted{color:var(--muted);font-size:13px}
+.you{font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:var(--surface-2);color:var(--muted);padding:2px 7px;border-radius:999px;vertical-align:middle}
+.person.sparkle .avatar{background:color-mix(in srgb,var(--her) 18%,transparent);color:var(--her)}
+.stats.mini{margin:14px 0 6px}
+.stats.mini .stat{padding:8px 10px;box-shadow:none;background:var(--bg)}
+.stats.mini .stat b{font-size:17px}
+.ph{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.ph .dot{width:20px;height:20px;border-radius:6px;border:2px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--accent-ink);flex:none}
+.ph.done .dot{background:var(--accent);border-color:var(--accent)}
+.ph.done .hname{color:var(--muted)}
+.sync-line{font-size:13px;color:var(--muted);margin:-6px 0 14px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.sync-line .link-btn{margin:0}
+.invite{font-size:14px}
+.pitem .btn{flex:none}
+input[readonly]{font-size:13px;color:var(--muted)}
+
 /* welcome */
 .welcome{padding-top:6vh}
 .welcome .mark{font-size:44px}
@@ -194,7 +215,8 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
 .cele h3{font-family:Fraunces,Georgia,serif;font-size:25px;margin:6px 0 4px}
 .cele p{color:var(--muted);margin:0}
 .cele.sparkle h3{color:var(--her)}
-.cele.sparkle .box{border-color:var(--her)}
+.cele.sparkle{background:rgba(255,79,163,.18)}
+.cele.sparkle .box{border-color:var(--her);background:linear-gradient(180deg,color-mix(in srgb,var(--her) 14%,var(--surface)),var(--surface))}
 .cele .big-emoji{font-size:44px;animation:twinkle 1.2s ease-in-out infinite}
 .mu{width:220px;height:200px;display:block;margin:0 auto}
 .mu .bar{stroke:var(--muted);stroke-width:5;stroke-linecap:round}
@@ -223,6 +245,7 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
     <button data-action="tab" data-tab="today"><svg viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Today</button>
     <button data-action="tab" data-tab="week"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Week</button>
     <button data-action="tab" data-tab="month"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Month</button>
+    <button data-action="tab" data-tab="together"><svg viewBox="0 0 24 24"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7Z"/></svg>Together</button>
     <button data-action="tab" data-tab="habits"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Habits</button>
   </div>
 </nav>
@@ -307,11 +330,20 @@ function load(){ try { const r = localStorage.getItem(STORE); if (r) return JSON
 let S = load() || {profiles:[], active:null, habits:[]};
 if (!Array.isArray(S.profiles)) S.profiles = [];
 if (!Array.isArray(S.habits)) S.habits = [];
+// sync: code = shared-space secret, owned = people tracked on THIS phone (others are partners, read-only here)
+if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
 function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} }
 const ui = {tab:'today', weekOffset:0, monthOffset:0, quoteShift:0};
 
+const isOwned = id => S.sync.owned.includes(id);
 const profile = () => S.profiles.find(p => p.id === S.active);
-const myHabits = () => S.habits.filter(h => h.profileId === S.active);
+const habitsOf = pid => S.habits.filter(h => h.profileId === pid);
+const myHabits = () => habitsOf(S.active);
+// a person's data changed on this phone: stamp it and sync soon
+function touch(pid){
+  const p = S.profiles.find(x => x.id === pid); if (!p) return;
+  p.updatedAt = Date.now(); save(); queueSync();
+}
 const scheduled = (h,d) => key(d) >= h.createdAt && h.days.includes(d.getDay());
 const isDone = (h,k) => !!(h.done && h.done[k]);
 const clusterOrder = id => CLUSTERS.findIndex(c => c.id === id);
@@ -340,8 +372,8 @@ function bestStreak(h){
   }
   return best;
 }
-function dayStats(d){
-  const hs = myHabits().filter(h => scheduled(h,d));
+function dayStats(d, pid){
+  const hs = habitsOf(pid || S.active).filter(h => scheduled(h,d));
   const done = hs.filter(h => isDone(h,key(d))).length;
   return {total:hs.length, done, pct: hs.length ? done/hs.length : null};
 }
@@ -349,7 +381,85 @@ function toggle(id,k){
   const h = S.habits.find(x => x.id === id); if (!h) return;
   h.done = h.done || {};
   if (h.done[k]) delete h.done[k]; else h.done[k] = 1;
+  touch(h.profileId);
+}
+
+/* ---------- online sync (Supabase) ---------- */
+const SB_RPC = 'https://nfqnctlqqtpolljwdmiy.supabase.co/rest/v1/rpc/';
+const SB_KEY = 'sb_publishable_NIEZ_Ip7_CQEwr1aApy-8g_7qel7Kg4'; // public key: the tables are only reachable with your space's secret code
+let syncing = false, syncAgain = false, syncTimer = null;
+async function rpc(fn, args){
+  const r = await fetch(SB_RPC + fn, {method:'POST', headers:{apikey:SB_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(args)});
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
+  return j;
+}
+function newCode(){
+  const a = 'abcdefghijkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(24));
+  return Array.from(b, x => a[x % 32]).join('');
+}
+function payload(p){
+  return {id:p.id, name:p.name, style:p.style, updatedAt:p.updatedAt || 0,
+    habits: habitsOf(p.id).map(h => { const c = Object.assign({}, h); delete c.profileId; return c; })};
+}
+function queueSync(){ if (!S.sync.code) return; clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, 1200); }
+async function syncNow(){
+  if (!S.sync.code) return;
+  if (syncing){ syncAgain = true; return; }
+  syncing = true;
+  try {
+    const code = S.sync.code;
+    const list = await rpc('kikole_pull', {p_secret:code});
+    if (code !== S.sync.code) return;
+    const remote = new Map(list.map(m => [m.id, m]));
+    for (const m of list){
+      const local = S.profiles.find(p => p.id === m.id);
+      if (local && (local.updatedAt || 0) >= (m.updatedAt || 0)) continue; // ours is newer or the same
+      if (local) Object.assign(local, {name:m.name, style:m.style, updatedAt:m.updatedAt});
+      else S.profiles.push({id:m.id, name:m.name, style:m.style, updatedAt:m.updatedAt});
+      S.habits = S.habits.filter(h => h.profileId !== m.id).concat((m.habits || []).map(h => Object.assign({}, h, {profileId:m.id})));
+    }
+    // partners removed from the space disappear here too
+    const gone = S.profiles.filter(p => !isOwned(p.id) && !remote.has(p.id)).map(p => p.id);
+    if (gone.length){ S.profiles = S.profiles.filter(p => !gone.includes(p.id)); S.habits = S.habits.filter(h => !gone.includes(h.profileId)); }
+    for (const id of S.sync.owned){
+      const p = S.profiles.find(x => x.id === id), m = remote.get(id);
+      if (p && (!m || (p.updatedAt || 0) > (m.updatedAt || 0))) await rpc('kikole_push', {p_secret:code, p_member:payload(p)});
+    }
+    S.sync.lastSync = Date.now(); S.sync.error = null;
+  } catch(e){
+    S.sync.error = /unknown code|invalid code/.test(e.message) ? 'This shared space no longer exists.' : 'Offline. Will retry.';
+  } finally {
+    syncing = false; save();
+    if (!$('#sheet').hidden && $('#sheet-body [data-sync-sheet]')) openSheet(syncSheet());
+    render();
+    if (syncAgain){ syncAgain = false; syncNow(); }
+  }
+}
+async function createSpace(){
+  const code = newCode();
+  await rpc('kikole_create', {p_secret:code});
+  S.sync.code = code; S.sync.error = null; save();
+  await syncNow();
+}
+async function joinSpace(code){
+  await rpc('kikole_pull', {p_secret:code}); // throws if the code is wrong
+  S.sync.code = code; S.sync.error = null; save();
+  await syncNow();
+}
+function leaveSpace(){
+  S.sync.code = null; S.sync.lastSync = 0; S.sync.error = null;
+  const partners = S.profiles.filter(p => !isOwned(p.id)).map(p => p.id);
+  S.profiles = S.profiles.filter(p => isOwned(p.id));
+  S.habits = S.habits.filter(h => !partners.includes(h.profileId));
   save();
+}
+const inviteLink = () => location.origin + location.pathname + '#join=' + S.sync.code;
+function ago(ms){
+  const s = Math.round((Date.now() - ms) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return Math.round(s/60) + ' min ago';
+  return new Date(ms).toLocaleTimeString(undefined, {hour:'numeric', minute:'2-digit'});
 }
 function daysLabel(days){
   const s = [...days].sort().join(',');
@@ -362,12 +472,13 @@ function currentCluster(){ const h = new Date().getHours(); return h < 12 ? 'mor
 
 /* ---------- render ---------- */
 function render(){
+  if (!profile() || !isOwned(S.active)){ const o = S.profiles.find(x => isOwned(x.id)); S.active = o ? o.id : null; }
   const p = profile();
   $('#top').hidden = !p; $('#tabs').hidden = !p;
   if (!p){ $('#view').innerHTML = welcomeView(); return; }
   $('#who').innerHTML = `<span class="avatar">${esc(p.name.slice(0,1).toUpperCase())}</span>${esc(p.name)} <span aria-hidden="true">${p.style==='muscle'?'💪':'✨'}</span>`;
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
-  const v = {today:todayView, week:weekView, month:monthView, habits:habitsView}[ui.tab];
+  const v = {today:todayView, week:weekView, month:monthView, together:togetherView, habits:habitsView}[ui.tab];
   $('#view').innerHTML = v();
 }
 
@@ -376,6 +487,7 @@ function welcomeView(){
     <div class="mark">✨💪</div>
     <h1>Kikole. Small habits, done daily.</h1>
     <p class="eyebrow" style="margin-bottom:6px">Track your habits, keep your streaks, and get a little celebration when the day is done.</p>
+    ${S.pendingJoin ? `<div class="card invite" style="margin-top:16px">💞 <b>You’ve been invited to share streaks.</b> Set up your profile and you’ll join automatically.</div>` : ''}
     <form class="card" data-form="onboard" style="margin-top:18px">
       ${personFields({name:'', style:'muscle'})}
       <label class="check-line"><input type="checkbox" name="starters" checked> Add a few starter habits (you can edit them)</label>
@@ -411,7 +523,7 @@ function ring(done,total,size){
   return `<svg class="ring" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
     <circle class="track" cx="${size/2}" cy="${size/2}" r="${r}"/>
     <circle class="bar" cx="${size/2}" cy="${size/2}" r="${r}" stroke-dasharray="${C}" stroke-dashoffset="${C*(1-f)}"/>
-    <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central">${total?Math.round(f*100):0}%</text></svg>`;
+    <text x="50%" y="50%" text-anchor="middle" dominant-baseline="central" style="font-size:${size<60?11:15}px">${total?Math.round(f*100):0}%</text></svg>`;
 }
 
 function todayView(){
@@ -566,8 +678,70 @@ function habitsView(){
   return html;
 }
 
+function syncStatus(){
+  if (S.sync.error) return '⚠️ ' + S.sync.error;
+  return S.sync.lastSync ? 'Synced ' + ago(S.sync.lastSync) : 'Syncing…';
+}
+function personCard(p){
+  const t = today(), k = key(t), st = dayStats(t, p.id), hs = habitsOf(p.id);
+  const start = addDays(t, -((t.getDay()+6)%7));
+  let wd = 0, wt = 0;
+  for (let i=0;i<7;i++){ const x = addDays(start,i); if (x > t) break; const s = dayStats(x, p.id); wd += s.done; wt += s.total; }
+  const top = hs.reduce((m,h) => Math.max(m, streak(h)), 0);
+  const todays = hs.filter(h => scheduled(h,t)).sort((a,b) => clusterOrder(a.cluster)-clusterOrder(b.cluster));
+  const complete = st.total && st.done === st.total;
+  const mine = isOwned(p.id);
+  return `<div class="card person ${p.style==='sparkle'?'sparkle':'muscle'}">
+    <div class="p-head"><span class="avatar">${esc(p.name.slice(0,1).toUpperCase())}</span>
+      <div class="grow"><b>${esc(p.name)} ${mine?'<span class="you">this phone</span>':''}</b>
+      <span class="muted">${st.total ? (complete ? (p.style==='sparkle'?'✨ All done today':'💪 All done today') : `${st.done} of ${st.total} done today`) : 'Rest day'}</span></div>
+      ${ring(st.done, st.total, 54)}</div>
+    <div class="stats mini">
+      <div class="stat"><b>${wt?pct(wd/wt):'–'}</b><span>this week</span></div>
+      <div class="stat"><b>🔥 ${top}</b><span>top streak</span></div>
+      <div class="stat"><b>${hs.length}</b><span>habits</span></div>
+    </div>
+    ${todays.map(h => { const d = isDone(h,k), s = streak(h); return `<div class="ph ${d?'done':''}"><span class="dot">${d?'✓':''}</span>
+      <span class="hname">${h.emoji?esc(h.emoji)+' ':''}${esc(h.name)}</span><span class="streak ${s?'':'zero'}">🔥 ${s}</span></div>`; }).join('')}
+  </div>`;
+}
+function togetherView(){
+  let html = `<h1>Together</h1>`;
+  if (!S.sync.code){
+    html += `<div class="card invite"><b>💞 See each other’s streaks</b>
+      <p class="muted" style="margin:6px 0 0">Create a shared space and send the invite link to your partner. You’ll both see each other’s habits, ticks and streaks, updated live.</p>
+      <div class="row" style="margin-top:14px"><button class="btn" data-action="open-sync">Set up sharing</button></div></div>`;
+  } else {
+    html += `<div class="sync-line">${esc(syncStatus())} · <button class="link-btn" data-action="sync-now">Refresh</button> · <button class="link-btn" data-action="open-sync">Invite & settings</button></div>`;
+  }
+  const people = [...S.profiles].sort((a,b) => isOwned(b.id) - isOwned(a.id));
+  html += people.map(personCard).join('');
+  if (S.sync.code && !S.profiles.some(p => !isOwned(p.id))){
+    html += `<div class="empty"><span class="em">💌</span>Waiting for your partner to join.<div class="add-row"><button class="btn" data-action="share-invite">Send the invite</button></div></div>`;
+  }
+  return html;
+}
+function syncSheet(){
+  if (!S.sync.code) return `<div data-sync-sheet><h3>Share streaks</h3>
+    <p class="sub">Create a private shared space, then send the link to your partner. Only people with the link can see what’s in it.</p>
+    <div class="row"><button class="btn block" data-action="create-space">Create shared space</button></div>
+    <div class="divider"></div>
+    <form data-form="join"><h2>Got an invite?</h2>
+      <label class="f" for="jcode">Paste the invite link or code</label>
+      <input type="text" id="jcode" name="code" data-nofocus autocomplete="off" placeholder="https://…#join=…">
+      <p class="err" data-err></p>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" type="submit">Join</button></div></form>
+    <div class="row"><button class="btn ghost" data-action="close-sheet">Close</button></div></div>`;
+  return `<div data-sync-sheet><h3>Shared space</h3><p class="sub">${esc(syncStatus())}</p>
+    <label class="f" for="ilink">Invite link for your partner</label>
+    <input type="text" id="ilink" readonly value="${esc(inviteLink())}" onclick="this.select()">
+    <div class="row" style="margin-top:10px"><button class="btn" data-action="share-invite">Share invite</button><button class="btn ghost" data-action="copy-invite">Copy link</button></div>
+    <p class="hint">Keep this link between the two of you: anyone who has it can see and join your shared streaks.</p>
+    <div class="row"><button class="btn danger" data-action="leave-space">Stop sharing on this phone</button><button class="btn ghost" data-action="close-sheet">Close</button></div></div>`;
+}
+
 /* ---------- sheets ---------- */
-function openSheet(html){ $('#sheet-body').innerHTML = html; $('#sheet').hidden = false; const f = $('#sheet-body input[type=text]'); if (f && !f.value) setTimeout(() => f.focus(), 50); }
+function openSheet(html){ $('#sheet-body').innerHTML = html; $('#sheet').hidden = false; const f = $('#sheet-body input[type=text]:not([readonly]):not([data-nofocus])'); if (f && !f.value) setTimeout(() => f.focus(), 50); }
 function closeSheet(){ $('#sheet').hidden = true; $('#sheet-body').innerHTML = ''; }
 
 function habitForm(h){
@@ -601,9 +775,14 @@ function habitForm(h){
 
 function profileSheet(){
   const p = profile();
+  const mine = S.profiles.filter(x => isOwned(x.id)), partners = S.profiles.filter(x => !isOwned(x.id));
   return `<h3>Who’s tracking?</h3><p class="sub">Each person has their own habits, streaks and celebration.</p>
-    <div class="plist">${S.profiles.map(x => `<button class="pitem ${x.id===p.id?'on':''}" data-action="switch-profile" data-id="${x.id}">
+    <div class="plist">${mine.map(x => `<button class="pitem ${x.id===p.id?'on':''}" data-action="switch-profile" data-id="${x.id}">
       <span class="avatar">${esc(x.name.slice(0,1).toUpperCase())}</span><b>${esc(x.name)}</b><span>${x.style==='muscle'?'💪':'✨'}</span></button>`).join('')}</div>
+    ${partners.length ? `<h2>Partner (shared)</h2><div class="plist">${partners.map(x => `<div class="pitem"><span class="avatar">${esc(x.name.slice(0,1).toUpperCase())}</span><b>${esc(x.name)}</b>
+      <button class="btn small ghost" data-action="claim" data-id="${x.id}">This is me</button></div>`).join('')}</div>
+      <p class="hint">Use “This is me” only if you’re that person on a new phone.</p>` : ''}
+    <div class="row" style="margin-top:14px"><button class="btn ghost block" data-action="open-sync">💞 ${S.sync.code ? 'Sharing settings & invite' : 'Share streaks with your partner'}</button></div>
     <div class="divider"></div>
     <form data-form="profile-edit"><h2>Edit ${esc(p.name)}</h2>${personFields(p)}
       <div class="row"><button type="submit" class="btn">Save</button></div></form>
@@ -612,23 +791,23 @@ function profileSheet(){
       <label class="check-line"><input type="checkbox" name="starters" checked> Add starter habits</label>
       <div class="row"><button type="submit" class="btn ghost">Add person</button></div><p class="err" data-err></p></form>
     <div class="divider"></div>
-    <h2>Backup</h2><p class="sub">Your data lives on this device. Save a backup now and then, or move it to another phone.</p>
+    <h2>Backup</h2><p class="sub">${S.sync.code ? 'Your data is saved on this phone and in your shared space.' : 'Your data lives on this device.'} You can also keep a backup file.</p>
     <div class="row" style="margin-top:8px">
       <button class="btn ghost" data-action="export">Download backup</button>
       <button class="btn ghost" data-action="import">Restore backup</button>
     </div>
-    <div class="row">${S.profiles.length>1?`<button class="btn danger" data-action="remove-profile">Remove ${esc(p.name)}</button>`:''}
+    <div class="row">${mine.length>1?`<button class="btn danger" data-action="remove-profile">Remove ${esc(p.name)}</button>`:''}
       <button class="btn ghost" data-action="close-sheet">Close</button></div>`;
 }
 
 function addProfile(name, style, starters){
   const p = {id:uid(), name, style};
-  S.profiles.push(p); S.active = p.id;
+  S.profiles.push(p); S.active = p.id; S.sync.owned.push(p.id);
   if (starters){
     const k = key(today());
     STARTERS.forEach(s => S.habits.push({id:uid(), profileId:p.id, name:s.name, emoji:s.emoji, cluster:s.cluster, days:[0,1,2,3,4,5,6], createdAt:k, done:{}}));
   }
-  save();
+  touch(p.id);
 }
 
 /* ---------- events ---------- */
@@ -657,7 +836,7 @@ document.addEventListener('click', e => {
     case 'edit-habit': openSheet(habitForm(S.habits.find(h => h.id === id))); break;
     case 'delete-habit': {
       const h = S.habits.find(x => x.id === id);
-      if (h && confirm(`Delete "${h.name}" and its history?`)){ S.habits = S.habits.filter(x => x.id !== id); save(); closeSheet(); render(); }
+      if (h && confirm(`Delete "${h.name}" and its history?`)){ S.habits = S.habits.filter(x => x.id !== id); touch(h.profileId); closeSheet(); render(); }
       break;
     }
     case 'close-sheet': closeSheet(); break;
@@ -665,13 +844,41 @@ document.addEventListener('click', e => {
     case 'switch-profile': S.active = id; save(); ui.weekOffset = 0; ui.monthOffset = 0; closeSheet(); render(); break;
     case 'remove-profile': {
       const p = profile();
-      if (S.profiles.length > 1 && confirm(`Remove ${p.name} and all their habits from this device?`)){
+      if (S.sync.owned.length > 1 && confirm(`Remove ${p.name} and all their habits${S.sync.code ? ' (here and in the shared space)' : ' from this device'}?`)){
+        if (S.sync.code) rpc('kikole_remove', {p_secret:S.sync.code, p_id:p.id}).catch(() => {});
         S.habits = S.habits.filter(h => h.profileId !== p.id);
         S.profiles = S.profiles.filter(x => x.id !== p.id);
-        S.active = S.profiles[0].id; save(); closeSheet(); render();
+        S.sync.owned = S.sync.owned.filter(x => x !== p.id);
+        S.active = S.sync.owned[0]; save(); closeSheet(); render();
       }
       break;
     }
+    case 'claim': {
+      const x = S.profiles.find(q => q.id === id);
+      if (x && confirm(`Track ${x.name}’s habits on this phone? Only do this if you are ${x.name}.`)){
+        S.sync.owned.push(id); S.active = id; save(); closeSheet(); render();
+      }
+      break;
+    }
+    case 'open-sync': openSheet(syncSheet()); break;
+    case 'sync-now': syncNow(); break;
+    case 'create-space':
+      el.disabled = true; el.textContent = 'Creating…';
+      createSpace().then(() => { openSheet(syncSheet()); render(); })
+        .catch(() => { el.disabled = false; el.textContent = 'Create shared space'; alert('Couldn’t reach the server. Check your internet and try again.'); });
+      break;
+    case 'share-invite': {
+      const url = inviteLink();
+      if (navigator.share) navigator.share({title:'Kikole', text:'Track our habits together on Kikole 💞', url}).catch(() => {});
+      else navigator.clipboard.writeText(url).then(() => { el.textContent = 'Link copied ✓'; }).catch(() => openSheet(syncSheet()));
+      break;
+    }
+    case 'copy-invite':
+      navigator.clipboard.writeText(inviteLink()).then(() => { el.textContent = 'Copied ✓'; }).catch(() => { const i = $('#ilink'); if (i) i.select(); });
+      break;
+    case 'leave-space':
+      if (confirm('Stop sharing on this phone? Your own habits stay here, and your partner disappears from this phone.')){ leaveSpace(); openSheet(syncSheet()); render(); }
+      break;
     case 'celebrate': celebrate(); break;
     case 'export': {
       const blob = new Blob([JSON.stringify(S,null,2)], {type:'application/json'});
@@ -696,8 +903,10 @@ document.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!Array.isArray(data.profiles) || !Array.isArray(data.habits) || !data.profiles.length) throw new Error('bad');
       if (!confirm('Replace everything on this device with this backup?')) return;
-      S = data; if (!profile()) S.active = S.profiles[0].id;
-      save(); closeSheet(); render();
+      S = data;
+      if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
+      if (!profile()) S.active = S.profiles[0].id;
+      save(); closeSheet(); render(); syncNow();
     }).catch(() => alert('That file doesn’t look like a Kikole backup.'))
       .finally(() => { e.target.value = ''; });
   }
@@ -707,14 +916,28 @@ document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
   const fd = new FormData(f), kind = f.dataset.form;
   const err = m => { const x = f.querySelector('[data-err]'); if (x) x.textContent = m; };
+  if (kind === 'join'){
+    const raw = (fd.get('code')||'').toString().trim(), m = raw.match(/join=([a-z0-9]+)/i);
+    const code = (m ? m[1] : raw).toLowerCase();
+    if (code.length < 20){ err('That doesn’t look like an invite link.'); return; }
+    err('Joining…');
+    joinSpace(code).then(() => { closeSheet(); ui.tab = 'together'; render(); })
+      .catch(e => err(/unknown|invalid/.test(e.message) ? 'That invite wasn’t found. Check the link.' : 'Couldn’t connect. Try again.'));
+    return;
+  }
   const name = (fd.get('name')||'').toString().trim();
   if (!name){ err('Please add a name.'); return; }
   if (kind === 'onboard' || kind === 'profile-add'){
     addProfile(name, fd.get('style') === 'sparkle' ? 'sparkle' : 'muscle', fd.get('starters') === 'on');
     ui.tab = 'today'; closeSheet(); render();
+    if (S.pendingJoin){
+      const c = S.pendingJoin; delete S.pendingJoin; save();
+      joinSpace(c).then(() => { ui.tab = 'together'; render(); })
+        .catch(() => alert('Couldn’t join the shared space. Open the invite link again when you’re online.'));
+    }
   } else if (kind === 'profile-edit'){
     const p = profile(); p.name = name; p.style = fd.get('style') === 'sparkle' ? 'sparkle' : 'muscle';
-    save(); closeSheet(); render();
+    touch(p.id); closeSheet(); render();
   } else if (kind === 'habit'){
     const days = fd.get('freq') === 'custom' ? fd.getAll('day').map(Number) : [0,1,2,3,4,5,6];
     if (!days.length){ err('Pick at least one day.'); return; }
@@ -722,7 +945,7 @@ document.addEventListener('submit', e => {
     const id = f.dataset.id;
     if (id){ Object.assign(S.habits.find(h => h.id === id), data); }
     else S.habits.push(Object.assign({id:uid(), profileId:S.active, createdAt:key(today()), done:{}}, data));
-    save(); closeSheet(); render();
+    touch(S.active); closeSheet(); render();
   }
 });
 
@@ -731,7 +954,12 @@ document.addEventListener('keydown', e => {
 });
 // roll over to a new day if the app stays open past midnight
 let lastDay = key(today());
-document.addEventListener('visibilitychange', () => { if (!document.hidden && key(today()) !== lastDay){ lastDay = key(today()); ui.quoteShift = 0; render(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (key(today()) !== lastDay){ lastDay = key(today()); ui.quoteShift = 0; render(); }
+  syncNow();
+});
+setInterval(() => { if (!document.hidden) syncNow(); }, 45000);
 setInterval(() => { if (key(today()) !== lastDay){ lastDay = key(today()); render(); } }, 60000);
 
 /* ---------- celebrations ---------- */
@@ -752,12 +980,12 @@ function endCelebration(){
 function sparkle(p){
   const box = $('#cele');
   box.className = 'cele sparkle';
-  box.innerHTML = `<div class="box"><div class="big-emoji">✨</div><h3>All done, ${esc(p.name)}!</h3><p>Every habit ticked. You’re glowing today.</p></div>`;
+  box.innerHTML = `<div class="box"><div class="big-emoji">💖</div><h3>All done, ${esc(p.name)}!</h3><p>Every habit ticked. You’re glowing today.</p></div>`;
   box.hidden = false;
   const c = $('#fx'), ctx = c.getContext('2d'), dpr = Math.min(window.devicePixelRatio||1, 2);
   const W = window.innerWidth, H = window.innerHeight;
   c.width = W*dpr; c.height = H*dpr; c.hidden = false; ctx.setTransform(dpr,0,0,dpr,0,0);
-  const colors = ['#ff6fb5','#ffb3d9','#f7c948','#ffe08a','#c084fc','#e9d5ff','#ffffff'];
+  const colors = ['#ff2d95','#ff4fa3','#ff6fb5','#ff8cc6','#ffb3d9','#ffd1e8','#fff0f7'];
   const n = reduced ? 30 : 220, parts = [];
   for (let i=0;i<n;i++){
     const star = i % 4 === 0;
@@ -837,7 +1065,21 @@ function muscleUp(p){
   celeTimer = setTimeout(endCelebration, 6500);
 }
 
+// invite links look like .../kikole/#join=<code>
+const jm = location.hash.match(/join=([a-z0-9]{20,100})/i);
+if (jm){
+  history.replaceState(null, '', location.pathname + location.search);
+  const c = jm[1].toLowerCase();
+  if (S.sync.code !== c){
+    if (!S.profiles.some(p => isOwned(p.id))){ S.pendingJoin = c; save(); }
+    else if (confirm(S.sync.code ? 'Switch to the shared space from this invite link?' : 'Join the shared space from this invite link, so you can see each other’s streaks?')){
+      if (S.sync.code) leaveSpace();
+      joinSpace(c).then(() => { ui.tab = 'together'; render(); }).catch(() => alert('That invite link didn’t work.'));
+    }
+  }
+}
 render();
+syncNow();
 })();
 </script>
 </body>

@@ -160,6 +160,9 @@ button.cell{cursor:pointer}
 @media (min-width:640px){.sheet-wrap{align-items:center}.sheet{border-radius:22px}}
 @keyframes up{from{transform:translateY(30px);opacity:0}to{transform:none;opacity:1}}
 label.f{display:block;font-size:13px;font-weight:600;margin:16px 0 6px}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;z-index:40;width:max-content;max-width:calc(100% - 32px);text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+input[type=email]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+input[type=email]:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
 input[type=text]{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px}
 input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
 .two{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px}
@@ -259,6 +262,7 @@ input[readonly]{font-size:13px;color:var(--muted)}
 <div class="sheet-wrap" id="sheet" hidden><div class="sheet" id="sheet-body" role="dialog" aria-modal="true"></div></div>
 <div class="cele" id="cele" hidden></div>
 <canvas id="fx" hidden></canvas>
+<div class="toast" id="toast" role="status" hidden></div>
 <input type="file" id="import-file" accept="application/json,.json" hidden>
 
 <script>
@@ -461,6 +465,75 @@ function leaveSpace(){
   save();
 }
 const inviteLink = () => location.origin + location.pathname + '#join=' + S.sync.code;
+
+/* ---------- email sign-in (Supabase Auth, one-time code) ---------- */
+const SB_AUTH = 'https://nfqnctlqqtpolljwdmiy.supabase.co/auth/v1/';
+async function authCall(path, body){
+  const r = await fetch(SB_AUTH + path, {method:'POST', headers:{apikey:SB_KEY, 'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && (j.msg || j.message || j.error_description || j.error_code)) || ('HTTP ' + r.status));
+  return j;
+}
+function keepSession(s){
+  S.account = Object.assign({}, S.account, {email:s.user.email, userId:s.user.id, access:s.access_token, refresh:s.refresh_token, exp:Date.now() + (s.expires_in || 3600)*1000});
+  save();
+}
+async function accessToken(){
+  const a = S.account; if (!a) throw new Error('not signed in');
+  if (a.exp - Date.now() > 60000) return a.access;
+  keepSession(await authCall('token?grant_type=refresh_token', {refresh_token:a.refresh}));
+  return S.account.access;
+}
+async function authRpc(fn, args){
+  const t = await accessToken();
+  const r = await fetch(SB_RPC + fn, {method:'POST', headers:{apikey:SB_KEY, Authorization:'Bearer ' + t, 'Content-Type':'application/json'}, body:JSON.stringify(args || {})});
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((j && j.message) || ('HTTP ' + r.status));
+  return j;
+}
+// save the person using this phone to the signed-in email (creates a shared space if needed)
+async function linkAccount(){
+  const p = profile(); if (!S.account || !p) return;
+  if (!S.sync.code) await createSpace();
+  await rpc('kikole_push', {p_secret:S.sync.code, p_member:payload(p)});
+  await authRpc('kikole_account_link', {p_secret:S.sync.code, p_member_id:p.id});
+  S.account.memberId = p.id; delete S.pendingLink; save();
+}
+const relink = () => { if (S.account && profile()) linkAccount().catch(() => {}); };
+async function afterSignIn(){
+  const acc = await authRpc('kikole_account_get');
+  if (acc && acc.code){ // this email already has streaks: bring them to this phone
+    if (S.sync.code && S.sync.code !== acc.code) leaveSpace();
+    if (!isOwned(acc.memberId)) S.sync.owned.push(acc.memberId);
+    S.sync.code = acc.code; S.sync.error = null; S.account.memberId = acc.memberId; delete S.pendingLink; save();
+    await syncNow();
+    if (S.sync.error) throw new Error(S.sync.error);
+    S.active = acc.memberId; save();
+    return 'restored';
+  }
+  if (!profile()){ S.pendingLink = true; save(); return 'new'; }
+  await linkAccount();
+  return 'linked';
+}
+function signInSheet(step, email){
+  if (step !== 'code') return `<form data-form="signin-email"><h3>Sign in with email</h3>
+    <p class="sub">We’ll email you a code. No password needed. If you ever change or reset your phone, sign in again and your habits and streaks come back.</p>
+    <label class="f" for="semail">Email</label>
+    <input type="email" id="semail" name="email" autocomplete="email" required placeholder="you@example.com" value="${esc(email || '')}">
+    <p class="err" data-err></p>
+    <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button class="btn" type="submit">Send code</button></div></form>`;
+  return `<form data-form="signin-code" data-email="${esc(email)}"><h3>Check your email</h3>
+    <p class="sub">We sent a code to <b>${esc(email)}</b>. It can take a minute, and check your spam folder too.</p>
+    <label class="f" for="scode">Code</label>
+    <input type="text" id="scode" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456">
+    <p class="err" data-err></p>
+    <div class="row"><button type="button" class="btn ghost" data-action="signin-back" data-email="${esc(email)}">Change email</button><button class="btn" type="submit">Sign in</button></div></form>`;
+}
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 3500);
+}
 function ago(ms){
   const s = Math.round((Date.now() - ms) / 1000);
   if (s < 60) return 'just now';
@@ -494,12 +567,14 @@ function welcomeView(){
     <h1>Kikole. Small habits, done daily.</h1>
     <p class="eyebrow" style="margin-bottom:6px">Track your habits, keep your streaks, and get a little celebration when the day is done.</p>
     ${S.pendingJoin ? `<div class="card invite" style="margin-top:16px">💞 <b>You’ve been invited to share streaks.</b> Set up your profile and you’ll join automatically.</div>` : ''}
+    ${S.account ? `<div class="card invite" style="margin-top:16px">🔐 Signed in as <b>${esc(S.account.email)}</b>. Set up your profile and it’ll be saved to your email.</div>` : ''}
     <form class="card" data-form="onboard" style="margin-top:18px">
       ${personFields({name:'', style:'muscle'})}
       <label class="check-line"><input type="checkbox" name="starters" checked> Add a few starter habits (you can edit them)</label>
       <div class="row"><button class="btn block" type="submit">Start tracking</button></div>
       <p class="err" data-err></p>
     </form>
+    ${S.account ? '' : `<p style="text-align:center;margin-top:16px"><button class="link-btn" data-action="open-signin" style="font-size:15px">Already using Kikole? Sign in with email</button></p>`}
   </section>`;
 }
 function personFields(p){
@@ -739,6 +814,8 @@ function togetherView(){
   } else {
     html += `<div class="sync-line">${esc(syncStatus())} · <button class="link-btn" data-action="sync-now">Refresh</button> · <button class="link-btn" data-action="open-sync">Invite & settings</button></div>`;
   }
+  if (!S.account) html += `<div class="card invite" style="margin-bottom:12px">🔐 <b>Keep your streaks safe.</b> Sign in with email so you can get everything back on a new phone.
+    <div><button class="link-btn" data-action="open-signin">Sign in with email</button></div></div>`;
   const people = [...S.profiles].sort((a,b) => isOwned(b.id) - isOwned(a.id));
   html += people.map(personCard).join('');
   if (S.sync.code && !S.profiles.some(p => !isOwned(p.id))){
@@ -766,7 +843,7 @@ function syncSheet(){
 }
 
 /* ---------- sheets ---------- */
-function openSheet(html){ $('#sheet-body').innerHTML = html; $('#sheet').hidden = false; const f = $('#sheet-body input[type=text]:not([readonly]):not([data-nofocus])'); if (f && !f.value) setTimeout(() => f.focus(), 50); }
+function openSheet(html){ $('#sheet-body').innerHTML = html; $('#sheet').hidden = false; const f = $('#sheet-body input[type=text]:not([readonly]):not([data-nofocus]), #sheet-body input[type=email]'); if (f && !f.value) setTimeout(() => f.focus(), 50); }
 function closeSheet(){ $('#sheet').hidden = true; $('#sheet-body').innerHTML = ''; }
 
 function habitForm(h){
@@ -815,6 +892,15 @@ function profileSheet(){
     <form data-form="profile-add"><h2>Add another person</h2>${personFields({name:'', style: p.style==='muscle'?'sparkle':'muscle'}).replace('id="pname"','id="pname2"').replace('for="pname"','for="pname2"').replace('Your name','Their name').replace("e.g. Alex","Name")}
       <label class="check-line"><input type="checkbox" name="starters" checked> Add starter habits</label>
       <div class="row"><button type="submit" class="btn ghost">Add person</button></div><p class="err" data-err></p></form>
+    <div class="divider"></div>
+    <h2>Account</h2>
+    ${S.account
+      ? `<p class="sub">Signed in as <b>${esc(S.account.email)}</b>. ${S.account.memberId === p.id
+          ? 'Your habits and streaks are saved to this email.'
+          : `<button class="link-btn" data-action="link-account">Save ${esc(p.name)} to this email</button>`}</p>
+         <div class="row" style="margin-top:8px"><button class="btn ghost" data-action="sign-out">Sign out</button></div>`
+      : `<p class="sub">Sign in with your email to get your habits and streaks back on any phone.</p>
+         <div class="row" style="margin-top:8px"><button class="btn" data-action="open-signin">Sign in with email</button></div>`}
     <div class="divider"></div>
     <h2>Backup</h2><p class="sub">${S.sync.code ? 'Your data is saved on this phone and in your shared space.' : 'Your data lives on this device.'} You can also keep a backup file.</p>
     <div class="row" style="margin-top:8px">
@@ -889,7 +975,7 @@ document.addEventListener('click', e => {
     case 'sync-now': syncNow(); break;
     case 'create-space':
       el.disabled = true; el.textContent = 'Creating…';
-      createSpace().then(() => { openSheet(syncSheet()); render(); })
+      createSpace().then(() => { relink(); openSheet(syncSheet()); render(); })
         .catch(() => { el.disabled = false; el.textContent = 'Create shared space'; alert('Couldn’t reach the server. Check your internet and try again.'); });
       break;
     case 'share-invite': {
@@ -908,9 +994,20 @@ document.addEventListener('click', e => {
       if (installEvt){ installEvt.prompt(); installEvt.userChoice.finally(() => { installEvt = null; render(); }); }
       break;
     case 'install-dismiss': S.installDismissed = true; save(); render(); break;
+    case 'open-signin': openSheet(signInSheet('email')); break;
+    case 'signin-back': openSheet(signInSheet('email', el.dataset.email)); break;
+    case 'link-account':
+      el.textContent = 'Saving…';
+      linkAccount().then(() => { toast('Saved to your email ✓'); openSheet(profileSheet()); render(); })
+        .catch(e => { alert(/already linked/.test(e.message) ? 'That email is already used for someone else.' : 'Couldn’t save right now. Check your internet and try again.'); openSheet(profileSheet()); });
+      break;
+    case 'sign-out':
+      if (confirm('Sign out on this phone? Your habits stay on this phone and keep syncing.')){ delete S.account; delete S.pendingLink; save(); openSheet(profileSheet()); render(); }
+      break;
     case 'celebrate': celebrate(); break;
     case 'export': {
-      const blob = new Blob([JSON.stringify(S,null,2)], {type:'application/json'});
+      const copy = Object.assign({}, S); delete copy.account; // never put sign-in tokens in a backup file
+      const blob = new Blob([JSON.stringify(copy,null,2)], {type:'application/json'});
       const url = URL.createObjectURL(blob), link = document.createElement('a');
       link.href = url; link.download = `kikole-backup-${key(today())}.json`;
       document.body.appendChild(link); link.click(); link.remove();
@@ -932,7 +1029,8 @@ document.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!Array.isArray(data.profiles) || !Array.isArray(data.habits) || !data.profiles.length) throw new Error('bad');
       if (!confirm('Replace everything on this device with this backup?')) return;
-      S = data;
+      const account = S.account;
+      S = data; if (account) S.account = account;
       if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
       if (!profile()) S.active = S.profiles[0].id;
       save(); closeSheet(); render(); syncNow();
@@ -945,12 +1043,37 @@ document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
   const fd = new FormData(f), kind = f.dataset.form;
   const err = m => { const x = f.querySelector('[data-err]'); if (x) x.textContent = m; };
+  if (kind === 'signin-email'){
+    const email = (fd.get('email')||'').toString().trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ err('Please enter a valid email.'); return; }
+    err('Sending…');
+    authCall('otp', {email, create_user:true}).then(() => openSheet(signInSheet('code', email)))
+      .catch(e => err(/rate|limit|429|seconds/i.test(e.message) ? 'Too many codes asked for. Wait a few minutes and try again.' : 'Couldn’t send the code (' + e.message + ').'));
+    return;
+  }
+  if (kind === 'signin-code'){
+    const email = f.dataset.email, token = (fd.get('code')||'').toString().replace(/\D/g, '');
+    if (token.length < 6){ err('Enter the code from the email.'); return; }
+    err('Signing in…');
+    authCall('verify', {type:'email', email, token})
+      .then(s => { keepSession(s); return afterSignIn(); })
+      .then(res => {
+        closeSheet(); render();
+        if (res === 'restored'){ ui.tab = 'today'; render(); toast('Welcome back! Your streaks are here ✓'); }
+        else if (res === 'linked') toast('Signed in. Your streaks are saved to your email ✓');
+        else toast('Signed in. Now set up your profile.');
+      })
+      .catch(e => err(S.account
+        ? 'Signed in, but couldn’t load your data. Check your internet and try again from the menu.'
+        : (/expired|invalid|token/i.test(e.message) ? 'That code didn’t work or has expired. Try again or ask for a new one.' : 'Couldn’t sign in (' + e.message + ').')));
+    return;
+  }
   if (kind === 'join'){
     const raw = (fd.get('code')||'').toString().trim(), m = raw.match(/join=([a-z0-9]+)/i);
     const code = (m ? m[1] : raw).toLowerCase();
     if (code.length < 20){ err('That doesn’t look like an invite link.'); return; }
     err('Joining…');
-    joinSpace(code).then(() => { closeSheet(); ui.tab = 'together'; render(); })
+    joinSpace(code).then(() => { relink(); closeSheet(); ui.tab = 'together'; render(); })
       .catch(e => err(/unknown|invalid/.test(e.message) ? 'That invite wasn’t found. Check the link.' : 'Couldn’t connect. Try again.'));
     return;
   }
@@ -961,8 +1084,10 @@ document.addEventListener('submit', e => {
     ui.tab = 'today'; closeSheet(); render();
     if (S.pendingJoin){
       const c = S.pendingJoin; delete S.pendingJoin; save();
-      joinSpace(c).then(() => { ui.tab = 'together'; render(); })
+      joinSpace(c).then(() => { relink(); ui.tab = 'together'; render(); })
         .catch(() => alert('Couldn’t join the shared space. Open the invite link again when you’re online.'));
+    } else if (kind === 'onboard' && S.account){
+      linkAccount().then(() => toast('Saved to your email ✓')).catch(() => {});
     }
   } else if (kind === 'profile-edit'){
     const p = profile(); p.name = name; p.style = fd.get('style') === 'sparkle' ? 'sparkle' : 'muscle';

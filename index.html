@@ -523,8 +523,13 @@ async function syncNow(){
     if (gone.length){ S.profiles = S.profiles.filter(p => !gone.includes(p.id)); S.habits = S.habits.filter(h => !gone.includes(h.profileId)); S.expenses = S.expenses.filter(e => !gone.includes(e.profileId)); }
     for (const id of S.sync.owned){
       const p = S.profiles.find(x => x.id === id), m = remote.get(id);
-      if (p && (!m || (p.updatedAt || 0) > (m.updatedAt || 0))) await rpc('kikole_push', {p_secret:code, p_member:payload(p)});
+      if (p && (!m || (p.updatedAt || 0) > (m.updatedAt || 0))){
+        const ok = await rpc('kikole_push', {p_secret:code, p_member:payload(p)});
+        if (ok === false) dropLocal(id); // this profile was removed from the space, e.g. a duplicate
+      }
     }
+    // nobody left on this phone: offer "which one is you?" for this space
+    if (!S.profiles.some(p => isOwned(p.id)) && list.length) S.pendingJoin = code;
     S.sync.lastSync = Date.now(); S.sync.error = null;
   } catch(e){
     S.sync.error = /unknown code|invalid code/.test(e.message) ? 'This shared space no longer exists.' : 'Offline. Will retry.';
@@ -541,11 +546,31 @@ async function createSpace(){
   S.sync.code = code; S.sync.error = null; save();
   await syncNow();
 }
+// forget a profile on this phone only (no server call)
+function dropLocal(id){
+  S.profiles = S.profiles.filter(p => p.id !== id);
+  S.habits = S.habits.filter(h => h.profileId !== id);
+  S.expenses = S.expenses.filter(e => e.profileId !== id);
+  S.sync.owned = S.sync.owned.filter(x => x !== id);
+  if (S.active === id) S.active = S.sync.owned[0] || null;
+}
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 async function joinSpace(code){
-  await rpc('kikole_pull', {p_secret:code}); // throws if the code is wrong
+  const list = await rpc('kikole_pull', {p_secret:code}); // throws if the code is wrong
   if (S.sync.code && S.sync.code !== code) leaveSpace(); // e.g. leaving this phone's own backup space to join a partner
+  // already in that space under the same name? use that profile instead of adding a second one
+  let adopted = null;
+  for (const p of S.profiles.filter(x => isOwned(x.id))){
+    const m = list.find(x => x.id !== p.id && sameName(x.name, p.name) && !isOwned(x.id));
+    if (m && confirm(`${m.name} is already in this shared space. Is that you?\n\nOK: use that ${m.name} on this phone (the copy here is replaced).\nCancel: keep both.`)){
+      if (S.active === p.id || !adopted) adopted = m.id;
+      dropLocal(p.id);
+      S.sync.owned.push(m.id);
+    }
+  }
   S.sync.code = code; S.sync.error = null; S.sync.optOut = false; save();
   await syncNow();
+  if (adopted){ if (!S.active || !isOwned(S.active) || !S.profiles.some(p => p.id === S.active)) S.active = adopted; save(); render(); }
 }
 function leaveSpace(){
   S.sync.code = null; S.sync.lastSync = 0; S.sync.error = null;
@@ -610,7 +635,7 @@ function currentCluster(){ const h = new Date().getHours(); return h < 12 ? 'mor
 
 /* ---------- render ---------- */
 function render(){
-  if (!profile() || !isOwned(S.active)){ const o = S.profiles.find(x => isOwned(x.id)); S.active = o ? o.id : null; }
+  if (!profile() || !isOwned(S.active)){ const o = S.profiles.find(x => isOwned(x.id)), next = o ? o.id : null; if (next !== S.active){ S.active = next; save(); } }
   const p = profile();
   $('#top').hidden = !p; $('#tabs').hidden = !p;
   if (!p){ $('#view').innerHTML = welcomeView(); return; }

@@ -209,6 +209,19 @@ input[type=text]:focus{outline:2px solid var(--accent);outline-offset:0;border-c
 .budget-line b{color:var(--text)}
 .budget-line .over-txt{color:var(--warn)}
 .money-actions{margin-top:14px}
+/* budget plan (private) */
+.plan-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px;font-size:12px;color:var(--muted)}
+.plan-sum b{display:block;font-size:15px;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.plan-sum .over-txt{color:var(--warn)}
+.pline{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 14px;cursor:pointer;color:inherit;font:inherit}
+.pline-top{display:flex;align-items:center;gap:10px}
+.pline-top b{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pline-subs{margin:8px 0 0 46px;display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted)}
+.pline-subs div{display:flex;justify-content:space-between;gap:8px}
+.sub-row{display:grid;grid-template-columns:minmax(0,1fr) 110px 36px;gap:6px;margin-top:8px;padding-bottom:8px;border-bottom:1px solid var(--line);align-items:center}
+.sub-row input,.sub-row select{min-height:42px;padding:8px;font-size:14px}
+.sub-row select{grid-column:1/-1}
+.private-note{font-size:12px;color:var(--muted);text-align:center;margin:10px 0 0}
 .day-head{display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:18px 2px 8px}
 .exp-row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:10px 14px;cursor:pointer;min-height:56px}
 .exp-ico{width:36px;height:36px;border-radius:10px;background:var(--surface-2);display:grid;place-items:center;font-size:18px;flex:none}
@@ -423,10 +436,13 @@ let S = load() || {profiles:[], active:null, habits:[]};
 if (!Array.isArray(S.profiles)) S.profiles = [];
 if (!Array.isArray(S.habits)) S.habits = [];
 if (!Array.isArray(S.expenses)) S.expenses = [];
+// budget plans are private: kept in their own space (S.vault), never in the space shared with a partner
+if (!S.plans || typeof S.plans !== 'object') S.plans = {};
+if (!S.vault) S.vault = {code:null, error:null};
 // sync: code = shared-space secret, owned = people tracked on THIS phone (others are partners, read-only here)
 if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
 function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} }
-const ui = {tab:'today', stats:'week', weekOffset:0, monthOffset:0, moneyOffset:0, quoteShift:0};
+const ui = {tab:'today', stats:'week', weekOffset:0, monthOffset:0, moneyOffset:0, quoteShift:0, money:'spend', planOffset:0};
 
 const isOwned = id => S.sync.owned.includes(id);
 const profile = () => S.profiles.find(p => p.id === S.active);
@@ -581,6 +597,47 @@ function leaveSpace(){
   save();
 }
 const inviteLink = () => location.origin + location.pathname + '#join=' + S.sync.code;
+
+/* ---------- private budget space ---------- */
+// Budgets live in a second space whose code stays on your own phone(s). It is never shared with a partner
+// and never part of payload(), so a partner's phone never receives them.
+const PLAN_ID = pid => 'plan-' + pid;
+const planLink = () => location.origin + location.pathname + '#plan=' + S.vault.code;
+let vaultBusy = false, vaultAgain = false, vaultTimer = null;
+function touchPlan(pid){
+  const p = S.plans[pid]; if (!p) return;
+  p.updatedAt = Date.now(); save();
+  clearTimeout(vaultTimer); vaultTimer = setTimeout(vaultSync, 1200);
+}
+async function vaultSync(){
+  if (vaultBusy){ vaultAgain = true; return; }
+  const mine = () => S.sync.owned.filter(id => S.plans[id] && Object.keys(S.plans[id].months || {}).length);
+  if (!S.vault.code && !mine().length) return;
+  vaultBusy = true;
+  try {
+    if (!S.vault.code){ const c = newCode(); await rpc('kikole_create', {p_secret:c}); S.vault.code = c; save(); }
+    const code = S.vault.code;
+    const list = await rpc('kikole_pull', {p_secret:code});
+    if (code !== S.vault.code) return;
+    const remote = new Map(list.map(m => [m.id, m]));
+    for (const id of S.sync.owned){
+      const m = remote.get(PLAN_ID(id)), plan = m && m.money && m.money.plan;
+      if (plan && (!S.plans[id] || (S.plans[id].updatedAt || 0) < (m.updatedAt || 0))) S.plans[id] = Object.assign({months:{}}, plan, {updatedAt:m.updatedAt});
+    }
+    for (const id of mine()){
+      const m = remote.get(PLAN_ID(id)), p = S.plans[id];
+      if (!m || (p.updatedAt || 0) > (m.updatedAt || 0))
+        await rpc('kikole_push', {p_secret:code, p_member:{id:PLAN_ID(id), name:'Budget', style:'muscle', habits:[], money:{plan:p}, updatedAt:p.updatedAt || 0}});
+    }
+    S.vault.error = null;
+  } catch(e){
+    S.vault.error = /unknown code|invalid code/.test(e.message) ? 'Your private budget link no longer works.' : 'Offline. Will retry.';
+  } finally {
+    vaultBusy = false; save();
+    if (ui.tab === 'money' && ui.money === 'plan') render();
+    if (vaultAgain){ vaultAgain = false; vaultSync(); }
+  }
+}
 
 /* ---------- automatic online backup + restore with your Kikole link ---------- */
 // every person is saved online in a shared space; that space's link brings them back on any phone
@@ -1043,7 +1100,16 @@ function tickSpendingHabit(k){
   h.done = h.done || {}; h.done[k] = 1;
   return h;
 }
+function moneyTabs(){
+  return `<div class="segbar" role="tablist">
+    <button role="tab" aria-selected="${ui.money!=='plan'}" class="${ui.money!=='plan'?'on':''}" data-action="money-mode" data-mode="spend">Spending</button>
+    <button role="tab" aria-selected="${ui.money==='plan'}" class="${ui.money==='plan'?'on':''}" data-action="money-mode" data-mode="plan">Budget 🔒</button></div>`;
+}
 function moneyView(){
+  const v = ui.money === 'plan' ? planView() : spendView();
+  return v.replace(/^<h1>[^<]*<\/h1>/, `<h1>Money</h1>${moneyTabs()}`);
+}
+function spendView(){
   const p = profile(), cur = p.currency || 'UGX', t = today(), tk = key(t);
   const first = new Date(t.getFullYear(), t.getMonth() + ui.moneyOffset, 1), ym = key(first).slice(0,7);
   const thisMonth = ui.moneyOffset === 0;
@@ -1133,6 +1199,113 @@ function budgetForm(){
     </div>
     <p class="err" data-err></p>
     <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">Save</button></div></form>`;
+}
+
+/* ---------- budget plan (private to this person) ---------- */
+// S.plans[pid] = {updatedAt, months:{'2027-01':{income, note, lines:[{id, name, cat, amt, subs:[{name, amt, cat}]}]}}}
+const planMonthKey = off => { const t = today(); return key(new Date(t.getFullYear(), t.getMonth() + off, 1)).slice(0,7); };
+const planOf = pid => (S.plans[pid] = S.plans[pid] || {updatedAt:0, months:{}});
+const lineTotal = l => (l.subs && l.subs.length) ? l.subs.reduce((s,x) => s + (x.amt || 0), 0) : (l.amt || 0);
+function planByCat(m){
+  const t = {};
+  for (const l of m.lines){
+    if (l.subs && l.subs.length) l.subs.forEach(s => { const c = s.cat || l.cat; t[c] = (t[c] || 0) + (s.amt || 0); });
+    else t[l.cat] = (t[l.cat] || 0) + (l.amt || 0);
+  }
+  return t;
+}
+const catOpts = sel => CATS.map(c => `<option value="${c[0]}" ${c[0] === sel ? 'selected' : ''}>${c[2]} ${esc(c[1])}</option>`).join('');
+function planView(){
+  const p = profile(), cur = p.currency || 'UGX', ym = planMonthKey(ui.planOffset);
+  const first = parse(ym + '-01'), label = first.toLocaleDateString(undefined, {month:'long', year:'numeric'});
+  const months = planOf(p.id).months, m = months[ym];
+  const prevKey = Object.keys(months).filter(k => k < ym).sort().pop();
+  let html = `<h1>Money</h1>
+    <div class="seg-nav"><button class="icon-btn" data-action="plan-prev" aria-label="Previous month">${ICON.left}</button>
+    <strong>${label}<span class="sub">${m && m.note ? esc(m.note) : 'Budget'}</span></strong>
+    <button class="icon-btn" data-action="plan-next" aria-label="Next month" ${ui.planOffset >= 12 ? 'disabled style="visibility:hidden"' : ''}>${ICON.right}</button></div>`;
+  if (!m){
+    html += `<div class="empty"><span class="em">🗂️</span>No budget for ${esc(label)} yet.
+      <div class="add-row"><button class="btn" data-action="plan-create">Create budget</button>
+      ${prevKey ? `<button class="btn ghost" data-action="plan-copy" data-id="${prevKey}">Copy ${esc(parse(prevKey + '-01').toLocaleDateString(undefined,{month:'long'}))}</button>` : ''}</div></div>`;
+    return html + privateCard();
+  }
+  const planned = m.lines.reduce((s,l) => s + lineTotal(l), 0), income = m.income || 0, left = income - planned;
+  const spentEx = expensesOf(p.id).filter(e => e.date.startsWith(ym)), spent = spentEx.reduce((s,e) => s + e.amt, 0);
+  html += `<div class="card money-hero">
+      <div class="muted">Spent so far</div>
+      <div class="money-total">${fmtMoney(spent, cur)}</div>
+      <div class="meter big ${spent > planned ? 'over' : planned && spent/planned > .85 ? 'warn' : ''}"><i style="width:${planned ? Math.min(100, spent/planned*100) : 0}%"></i></div>
+      <div class="plan-sum">
+        <div><b>${fmtMoney(income, cur).replace(cur + ' ', '')}</b>income</div>
+        <div><b>${fmtMoney(planned, cur).replace(cur + ' ', '')}</b>planned</div>
+        <div><b class="${left < 0 ? 'over-txt' : ''}">${fmtMoney(Math.abs(left), cur).replace(cur + ' ', '')}</b>${left < 0 ? 'over income' : 'not planned'}</div>
+      </div>
+      <div class="budget-line"><span></span><button class="link-btn" data-action="plan-month">Edit income</button></div>
+    </div>`;
+  // planned vs actual, per Kikole category
+  const byPlan = planByCat(m), byAct = {};
+  spentEx.forEach(e => byAct[e.cat] = (byAct[e.cat] || 0) + e.amt);
+  const cats = [...new Set([...Object.keys(byPlan), ...Object.keys(byAct)])].sort((a,b) => (byPlan[b] || 0) - (byPlan[a] || 0));
+  if (cats.length){
+    html += `<h2>Planned vs spent</h2><div class="card rates">${cats.map(c => {
+      const cc = catOf(c), pl = byPlan[c] || 0, ac = byAct[c] || 0, over = ac > pl;
+      return `<div class="rate"><span class="r-n">${cc[2]} ${esc(cc[1])}</span>
+        <span class="r-v">${fmtMoney(ac, cur).replace(cur + ' ', '')} of ${fmtMoney(pl, cur).replace(cur + ' ', '')}${over ? ' · <span class="over-txt" style="color:var(--warn)">over</span>' : ''}</span>
+        <div class="meter ${over ? 'over' : pl && ac/pl > .85 ? 'warn' : ''}"><i style="width:${pl ? Math.min(100, ac/pl*100) : (ac ? 100 : 0)}%"></i></div></div>`;
+    }).join('')}</div>`;
+  }
+  html += `<h2>The plan</h2><div class="list">${m.lines.map(l => {
+    const cc = catOf(l.cat);
+    return `<button class="pline" data-action="plan-line" data-id="${esc(l.id)}">
+      <span class="pline-top"><span class="exp-ico">${cc[2]}</span><b>${esc(l.name)}</b><span class="exp-amt">${fmtMoney(lineTotal(l), cur).replace(cur + ' ', '')}</span></span>
+      ${l.subs && l.subs.length ? `<span class="pline-subs">${l.subs.map(s => `<div><span>${s.cat && s.cat !== l.cat ? catOf(s.cat)[2] + ' ' : ''}${esc(s.name)}</span><span>${fmtMoney(s.amt || 0, cur).replace(cur + ' ', '')}</span></div>`).join('')}</span>` : ''}
+    </button>`;
+  }).join('')}</div>
+    <div class="row money-actions"><button class="btn" data-action="plan-line">+ Add to budget</button>
+    <button class="btn ghost" data-action="plan-delete-month">Delete month</button></div>`;
+  return html + privateCard();
+}
+function privateCard(){
+  if (!S.vault.code) return `<p class="private-note">🔒 Only you can see your budget. Your partner can’t, even in a shared space.</p>`;
+  return `<p class="private-note">🔒 Only you can see your budget. Your partner can’t, even in a shared space.${S.vault.error ? ' ' + esc(S.vault.error) : ''}</p>
+    ${S.vault.saved ? '' : `<div class="card invite" style="margin-top:12px">🔑 <b>Save your private budget link</b> somewhere only you can reach, like a note to yourself. It brings your budgets back on a new phone. Don’t send it to your partner.
+    <div class="row" style="margin-top:10px"><button class="btn small" data-action="copy-plan-link">Copy link</button><button class="btn small ghost" data-action="plan-link-saved">I’ve saved it</button></div></div>`}`;
+}
+function planMonthForm(){
+  const p = profile(), cur = p.currency || 'UGX', m = planOf(p.id).months[planMonthKey(ui.planOffset)] || {};
+  return `<form data-form="plan-month"><h3>Income for this budget</h3>
+    <label class="f" for="pinc">Money coming in (${esc(cur)})</label>
+    <input type="text" id="pinc" name="income" class="amt-input" inputmode="decimal" autocomplete="off" placeholder="0" value="${m.income || ''}">
+    <label class="f" for="pnote">Note <span class="muted">(optional)</span></label>
+    <input type="text" id="pnote" name="note" maxlength="60" autocomplete="off" placeholder="From December salary" value="${esc(m.note || '')}">
+    <p class="err" data-err></p>
+    <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">Save</button></div></form>`;
+}
+const subRow = (s, cat) => `<div class="sub-row">
+  <input type="text" name="sname" maxlength="40" placeholder="Item" value="${esc(s.name || '')}" autocomplete="off">
+  <input type="text" name="samt" inputmode="decimal" placeholder="0" value="${s.amt || ''}" autocomplete="off">
+  <button type="button" class="icon-btn" data-action="plan-sub-remove" aria-label="Remove item">✕</button>
+  <select name="scat" aria-label="Category">${catOpts(s.cat || cat)}</select></div>`;
+function planLineForm(l){
+  const isNew = !l, cur = profile().currency || 'UGX';
+  l = l || {name:'', cat:'food', amt:'', subs:[]};
+  return `<form data-form="plan-line" data-id="${isNew ? '' : esc(l.id)}"><h3>${isNew ? 'Add to budget' : 'Edit budget line'}</h3>
+    <label class="f" for="plname">Name</label>
+    <input type="text" id="plname" name="name" maxlength="40" required autocomplete="off" placeholder="Food" value="${esc(l.name)}">
+    <div class="two-even">
+      <div><label class="f" for="plcat">Category</label><select id="plcat" name="cat">${catOpts(l.cat)}</select></div>
+      <div><label class="f" for="plamt">Amount (${esc(cur)})</label><input type="text" id="plamt" name="amt" inputmode="decimal" autocomplete="off" placeholder="0" value="${(l.subs && l.subs.length) ? '' : (l.amt || '')}"></div>
+    </div>
+    <label class="f">Breakdown <span class="muted">(optional: the amount becomes their total)</span></label>
+    <div data-subs>${(l.subs || []).map(s => subRow(s, l.cat)).join('')}</div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn small ghost" data-action="plan-sub-add">+ Add item</button></div>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="plan-line-delete" data-id="${esc(l.id)}">Delete</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button>
+      <button type="submit" class="btn">${isNew ? 'Add' : 'Save'}</button>
+    </div></form>`;
 }
 
 /* ---------- sheets ---------- */
@@ -1254,6 +1427,43 @@ document.addEventListener('click', e => {
       break;
     }
     case 'open-budget': openSheet(budgetForm()); break;
+    case 'money-mode': ui.money = el.dataset.mode === 'plan' ? 'plan' : 'spend'; render(); if (ui.money === 'plan') vaultSync(); break;
+    case 'plan-prev': if (ui.planOffset > -24) ui.planOffset--; render(); break;
+    case 'plan-next': if (ui.planOffset < 12) ui.planOffset++; render(); break;
+    case 'plan-create': case 'plan-copy': {
+      const pl = planOf(S.active), ym = planMonthKey(ui.planOffset), src = a === 'plan-copy' ? pl.months[id] : null;
+      pl.months[ym] = src ? {income:src.income || 0, note:'', lines:src.lines.map(l => Object.assign({}, l, {id:uid(), subs:(l.subs || []).map(s => Object.assign({}, s))}))}
+                          : {income:0, note:'', lines:[]};
+      touchPlan(S.active); render();
+      if (!src) openSheet(planMonthForm());
+      break;
+    }
+    case 'plan-month': openSheet(planMonthForm()); break;
+    case 'plan-line': {
+      const m = planOf(S.active).months[planMonthKey(ui.planOffset)];
+      openSheet(planLineForm(id && m ? m.lines.find(l => l.id === id) : null));
+      break;
+    }
+    case 'plan-sub-add': {
+      const f = el.closest('form'); f.querySelector('[data-subs]').insertAdjacentHTML('beforeend', subRow({}, f.querySelector('[name=cat]').value));
+      const rows = f.querySelectorAll('.sub-row'); rows[rows.length-1].querySelector('input').focus();
+      break;
+    }
+    case 'plan-sub-remove': el.closest('.sub-row').remove(); break;
+    case 'plan-line-delete': {
+      const m = planOf(S.active).months[planMonthKey(ui.planOffset)], l = m && m.lines.find(x => x.id === id);
+      if (l && confirm(`Remove "${l.name}" from this budget?`)){ m.lines = m.lines.filter(x => x.id !== id); touchPlan(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'plan-delete-month': {
+      const pl = planOf(S.active), ym = planMonthKey(ui.planOffset);
+      if (pl.months[ym] && confirm('Delete this month’s budget? Your spending stays.')){ delete pl.months[ym]; touchPlan(S.active); render(); }
+      break;
+    }
+    case 'copy-plan-link':
+      navigator.clipboard.writeText(planLink()).then(() => { el.textContent = 'Copied ✓'; }).catch(() => { window.prompt('Copy your private budget link:', planLink()); });
+      break;
+    case 'plan-link-saved': S.vault.saved = true; save(); render(); break;
     case 'no-spend': {
       const p = profile(), tk = key(today()), before = dayStats(today());
       p.noSpend = p.noSpend || {}; p.noSpend[tk] = 1;
@@ -1410,6 +1620,27 @@ document.addEventListener('submit', e => {
     touch(p.id); closeSheet(); render();
     return;
   }
+  if (kind === 'plan-month'){
+    const m = planOf(S.active).months[planMonthKey(ui.planOffset)]; if (!m){ closeSheet(); return; }
+    m.income = parseAmount(fd.get('income')); m.note = (fd.get('note') || '').toString().trim();
+    touchPlan(S.active); closeSheet(); render();
+    return;
+  }
+  if (kind === 'plan-line'){
+    const m = planOf(S.active).months[planMonthKey(ui.planOffset)]; if (!m){ closeSheet(); return; }
+    const name = (fd.get('name') || '').toString().trim(), cat = (fd.get('cat') || 'other').toString();
+    if (!name){ err('Give it a name.'); return; }
+    const names = fd.getAll('sname'), amts = fd.getAll('samt'), scats = fd.getAll('scat');
+    const subs = names.map((n, i) => ({name:n.toString().trim(), amt:parseAmount(amts[i] || ''), cat:(scats[i] || cat).toString()})).filter(s => s.name || s.amt);
+    if (subs.some(s => !s.name)){ err('Give every item a name.'); return; }
+    const amt = subs.length ? subs.reduce((s,x) => s + x.amt, 0) : parseAmount(fd.get('amt'));
+    if (!(amt > 0)){ err('Enter an amount.'); return; }
+    const data = {name, cat, amt, subs}, id = f.dataset.id;
+    if (id){ const l = m.lines.find(x => x.id === id); if (l) Object.assign(l, data); }
+    else m.lines.push(Object.assign({id:uid()}, data));
+    touchPlan(S.active); closeSheet(); render();
+    return;
+  }
   if (kind === 'restore'){
     const code = codeFrom(fd.get('code') || '');
     if (code.length < 20){ err('That doesn’t look like a Kikole link.'); return; }
@@ -1458,7 +1689,7 @@ let lastDay = key(today());
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (key(today()) !== lastDay){ lastDay = key(today()); ui.quoteShift = 0; render(); }
-  syncNow();
+  syncNow(); vaultSync();
 });
 setInterval(() => { if (!document.hidden) syncNow(); }, 45000);
 setInterval(() => { if (key(today()) !== lastDay){ lastDay = key(today()); render(); } }, 60000);
@@ -1735,9 +1966,20 @@ if (jm){
     }
   }
 }
+// private budget links look like .../kikole/#plan=<code>; they open your budgets on this phone
+const pm = location.hash.match(/plan=([a-z0-9]{20,100})/i);
+if (pm){
+  history.replaceState(null, '', location.pathname + location.search);
+  const c = pm[1].toLowerCase();
+  if (S.vault.code !== c && (!S.vault.code || confirm('Open your budgets from this private link on this phone?'))){
+    S.vault.code = c; S.vault.saved = true; S.vault.error = null; save();
+    ui.tab = 'money'; ui.money = 'plan';
+  }
+}
 render();
 syncNow();
 ensureBackup();
+vaultSync();
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
 })();
 </script>

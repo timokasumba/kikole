@@ -89,6 +89,11 @@ h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute
 .hname{flex:1;font-weight:500;min-width:0;overflow-wrap:anywhere}
 .streak{font-size:13px;font-weight:700;color:var(--fire);white-space:nowrap}
 .streak.zero{color:var(--muted);opacity:.65;font-weight:600}
+.groupby{display:flex;gap:6px;margin:18px 0 2px}
+.groupby button{flex:1;min-height:38px;border-radius:12px;border:1px solid var(--line);background:none;color:var(--text);font:inherit;font-weight:600;font-size:13px;cursor:pointer}
+.groupby button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+h2 .cnt{margin-left:auto;font-weight:600;letter-spacing:0;color:var(--muted)}
+.habit .tag{font-size:13px;opacity:.75;margin-left:4px}
 .now{font-size:10px;background:var(--accent);color:var(--accent-ink);padding:2px 8px;border-radius:999px;letter-spacing:.06em}
 .empty{text-align:center;padding:28px 16px;color:var(--muted)}
 .empty .em{font-size:34px;display:block;margin-bottom:6px}
@@ -372,12 +377,35 @@ const CLUSTERS = [
   {id:'afternoon', label:'Afternoon', icon:'☀️'},
   {id:'evening', label:'Evening', icon:'🌙'}
 ];
+// life areas: a second way to group habits, by what they build
+const AREAS = [
+  {id:'value', label:'Value building', icon:'🌱'},
+  {id:'relationship', label:'Relationship', icon:'💞'},
+  {id:'spiritual', label:'Spiritual', icon:'🙏'},
+  {id:'financial', label:'Financial', icon:'💰'},
+  {id:'work', label:'Work', icon:'💼'},
+  {id:'health', label:'Health', icon:'💪'}
+];
+const NO_AREA = {id:'', label:'Other', icon:'📌'};
+// habits made before areas existed get a best guess from their name until you pick one
+const AREA_GUESS = [
+  ['spiritual', /pray|bible|scripture|church|worship|devotion|sermon|word of god|\b3 ?am\b|fasting/i],
+  ['relationship', /connection|\bdates?\b|gloria|gloshie|girl|partner|wife|husband|family|siblings|jaja|jajja|call (mum|mom|dad)/i],
+  ['financial', /spend|money|financ|budget|sav(e|ing)|expense|invest|debt|income/i],
+  ['health', /water|workout|\brun|walk|gym|exercise|\bmove\b|move for|sleep|stretch|steps|yoga|meal|veg/i],
+  ['work', /\bwork\b|email|client|business|content|project|jifunze|lantern|office|meeting|sales|deep work/i],
+  ['value', /read|book|stud|learn|course|news|pages|podcast|lesson|growth|udemy|\bcim\b|class|journal|skill/i]
+];
+const guessArea = name => { for (const [id, re] of AREA_GUESS) if (re.test(name || '')) return id; return ''; };
+const areaOf = h => typeof h.area === 'string' ? h.area : guessArea(h.name);
+const areaInfo = id => AREAS.find(a => a.id === id) || NO_AREA;
+const clusterInfo = id => CLUSTERS.find(c => c.id === id) || CLUSTERS[1];
 const STARTERS = [
-  {name:'Drink 2L of water', emoji:'💧', cluster:'allday'},
-  {name:'Pray / reflect 10 min', emoji:'🙏', cluster:'morning'},
-  {name:'Move for 30 minutes', emoji:'🏃', cluster:'afternoon'},
-  {name:'Read 10 pages', emoji:'📖', cluster:'evening'},
-  {name:"Log today's spending", emoji:'💰', cluster:'evening'}
+  {name:'Drink 2L of water', emoji:'💧', cluster:'allday', area:'health'},
+  {name:'Pray / reflect 10 min', emoji:'🙏', cluster:'morning', area:'spiritual'},
+  {name:'Move for 30 minutes', emoji:'🏃', cluster:'afternoon', area:'health'},
+  {name:'Read 10 pages', emoji:'📖', cluster:'evening', area:'value'},
+  {name:"Log today's spending", emoji:'💰', cluster:'evening', area:'financial'}
 ];
 const QUOTES = [
   ['Discipline','We are what we repeatedly do. Excellence, then, is not an act, but a habit.','Will Durant'],
@@ -457,6 +485,16 @@ function touch(pid){
 const scheduled = (h,d) => key(d) >= h.createdAt && h.days.includes(d.getDay());
 const isDone = (h,k) => !!(h.done && h.done[k]);
 const clusterOrder = id => CLUSTERS.findIndex(c => c.id === id);
+// how habits are grouped on Today and Your habits: by time of day or by life area (kept on this phone)
+const byArea = () => S.groupBy === 'area';
+function groups(hs){
+  if (!byArea()) return CLUSTERS.map(c => ({id:c.id, icon:c.icon, label:c.label, list:hs.filter(h => h.cluster === c.id)}));
+  return AREAS.concat([NO_AREA]).map(a => ({id:a.id, icon:a.icon, label:a.label,
+    list:hs.filter(h => areaOf(h) === a.id).sort((x,y) => clusterOrder(x.cluster) - clusterOrder(y.cluster))}));
+}
+const groupToggle = () => `<div class="groupby" role="group" aria-label="Group habits by">
+  <button data-action="group-by" data-mode="time" class="${byArea()?'':'on'}" aria-pressed="${!byArea()}">🕒 By time</button>
+  <button data-action="group-by" data-mode="area" class="${byArea()?'on':''}" aria-pressed="${byArea()}">🧭 By area</button></div>`;
 
 function streak(h){
   let d = today();
@@ -770,15 +808,17 @@ function todayView(){
     </div></div>`;
   if (!hs.length) return html + `<div class="empty"><span class="em">🛌</span>No habits scheduled for ${DAY[t.getDay()]}. Recharge.</div>`;
   const now = currentCluster();
-  for (const c of CLUSTERS){
-    const list = hs.filter(h => h.cluster === c.id);
+  html += groupToggle();
+  for (const c of groups(hs)){
+    const list = c.list;
     if (!list.length) continue;
-    html += `<h2>${c.icon} ${c.label} ${c.id===now?'<span class="now">NOW</span>':''}</h2><div class="list">`;
+    const dn = list.filter(h => isDone(h,k)).length;
+    html += `<h2>${c.icon} ${c.label} ${!byArea() && c.id===now?'<span class="now">NOW</span>':''}${byArea()?`<span class="cnt">${dn}/${list.length}</span>`:''}</h2><div class="list">`;
     for (const h of list){
-      const d = isDone(h,k), s = streak(h);
+      const d = isDone(h,k), s = streak(h), ci = clusterInfo(h.cluster);
       html += `<button class="habit ${d?'done':''}" data-action="toggle" data-id="${h.id}" data-date="${k}" aria-pressed="${d}">
         <span class="check">${CHECK}</span>
-        <span class="hname">${h.emoji?esc(h.emoji)+' ':''}${esc(h.name)}</span>
+        <span class="hname">${h.emoji?esc(h.emoji)+' ':''}${esc(h.name)}${byArea()?`<span class="tag" title="${ci.label}">${ci.icon}</span>`:''}</span>
         <span class="streak ${s?'':'zero'}" title="Current streak">🔥 ${s}</span></button>`;
     }
     html += `</div>`;
@@ -815,6 +855,15 @@ function weekView(){
     }).join('')}</div></div>`;
   const hs = myHabits().sort((a,b) => clusterOrder(a.cluster)-clusterOrder(b.cluster));
   if (!hs.length) return html + `<div class="empty">Add habits to see your week.</div>`;
+  const areaRows = AREAS.concat([NO_AREA]).map(ar => {
+    let dn = 0, tot = 0;
+    for (const h of hs.filter(h => areaOf(h) === ar.id)) for (const d of days){
+      if (d > t || !scheduled(h,d)) continue; tot++; if (isDone(h,key(d))) dn++;
+    }
+    return {ar, dn, tot};
+  }).filter(r => r.tot);
+  if (areaRows.length) html += `<h2>By life area</h2><div class="card rates">${areaRows.map(({ar,dn,tot}) => `<div class="rate"><span class="r-n">${ar.icon} ${ar.label}</span>
+    <span class="r-v">${dn}/${tot} · ${pct(dn/tot)}</span><div class="meter"><i style="width:${dn/tot*100}%"></i></div></div>`).join('')}</div>`;
   html += `<h2>Habit by habit</h2><div class="card"><div class="wgrid"><div></div>${days.map(d => `<div class="hd ${key(d)===tk?'is-today':''}">${DAY1[d.getDay()]}</div>`).join('')}`;
   for (const h of hs){
     html += `<div class="nm" title="${esc(h.name)}">${h.emoji?esc(h.emoji)+' ':''}${esc(h.name)}</div>`;
@@ -889,13 +938,15 @@ function habitsView(){
   const hs = myHabits();
   let html = `<h1>Your habits</h1><button class="btn block" data-action="add-habit">+ New habit</button>`;
   if (!hs.length) return html + `<div class="empty"><span class="em">📝</span>Nothing here yet.</div>`;
-  for (const c of CLUSTERS){
-    const list = hs.filter(h => h.cluster === c.id);
+  html += groupToggle();
+  for (const c of groups(hs)){
+    const list = c.list;
     if (!list.length) continue;
     html += `<h2>${c.icon} ${c.label}</h2><div class="list">`;
     for (const h of list){
+      const other = byArea() ? clusterInfo(h.cluster) : areaInfo(areaOf(h));
       html += `<div class="hrow"><div class="meta"><b>${h.emoji?esc(h.emoji)+' ':''}${esc(h.name)}</b>
-        <span>${daysLabel(h.days)} · 🔥 ${streak(h)} now · best ${bestStreak(h)}</span></div>
+        <span>${other.icon} ${other.label} · ${daysLabel(h.days)} · 🔥 ${streak(h)} now · best ${bestStreak(h)}</span></div>
         <button class="icon-btn" data-action="edit-habit" data-id="${h.id}" aria-label="Edit ${esc(h.name)}">${ICON.edit}</button></div>`;
     }
     html += `</div>`;
@@ -1315,7 +1366,7 @@ function closeSheet(){ $('#sheet').hidden = true; $('#sheet-body').innerHTML = '
 function habitForm(h){
   const isNew = !h;
   h = h || {name:'', emoji:'', cluster:currentCluster(), days:[0,1,2,3,4,5,6]};
-  const daily = h.days.length === 7;
+  const daily = h.days.length === 7, area = isNew ? '' : areaOf(h);
   return `<form data-form="habit" data-id="${isNew?'':h.id}">
     <h3>${isNew?'New habit':'Edit habit'}</h3>
     <div class="two">
@@ -1324,6 +1375,8 @@ function habitForm(h){
     </div>
     <label class="f">Time of day</label>
     <div class="seg grid2">${CLUSTERS.map(c => `<label><input type="radio" name="cluster" value="${c.id}" ${h.cluster===c.id?'checked':''}><span>${c.icon} ${c.label}</span></label>`).join('')}</div>
+    <label class="f">Life area</label>
+    <div class="seg grid2">${AREAS.concat([NO_AREA]).map(a => `<label><input type="radio" name="area" value="${a.id}" ${area===a.id?'checked':''}><span>${a.icon} ${a.id ? a.label : 'None'}</span></label>`).join('')}</div>
     <label class="f">How often</label>
     <div class="seg">
       <label><input type="radio" name="freq" value="daily" ${daily?'checked':''}><span>Every day</span></label>
@@ -1385,7 +1438,7 @@ function addProfile(name, style, starters){
   S.profiles.push(p); S.active = p.id; S.sync.owned.push(p.id);
   if (starters){
     const k = key(today());
-    STARTERS.forEach(s => S.habits.push({id:uid(), profileId:p.id, name:s.name, emoji:s.emoji, cluster:s.cluster, days:[0,1,2,3,4,5,6], createdAt:k, done:{}}));
+    STARTERS.forEach(s => S.habits.push({id:uid(), profileId:p.id, name:s.name, emoji:s.emoji, cluster:s.cluster, area:s.area, days:[0,1,2,3,4,5,6], createdAt:k, done:{}}));
   }
   touch(p.id);
 }
@@ -1409,6 +1462,7 @@ document.addEventListener('click', e => {
     }
     case 'quote-next': ui.quoteShift++; render(); break;
     case 'stats-mode': ui.stats = el.dataset.mode; render(); break;
+    case 'group-by': S.groupBy = el.dataset.mode === 'area' ? 'area' : 'time'; save(); render(); break;
     case 'reminders-on':
       el.disabled = true; el.textContent = 'Turning on…';
       turnOnReminders().then(() => { toast('Reminders are on ✓'); openSheet(profileSheet()); })
@@ -1673,7 +1727,7 @@ document.addEventListener('submit', e => {
   } else if (kind === 'habit'){
     const days = fd.get('freq') === 'custom' ? fd.getAll('day').map(Number) : [0,1,2,3,4,5,6];
     if (!days.length){ err('Pick at least one day.'); return; }
-    const data = {name, emoji:(fd.get('emoji')||'').toString().trim(), cluster:fd.get('cluster')||'morning', days};
+    const data = {name, emoji:(fd.get('emoji')||'').toString().trim(), cluster:fd.get('cluster')||'morning', area:(fd.get('area')||'').toString(), days};
     const id = f.dataset.id;
     if (id){ Object.assign(S.habits.find(h => h.id === id), data); }
     else S.habits.push(Object.assign({id:uid(), profileId:S.active, createdAt:key(today()), done:{}}, data));

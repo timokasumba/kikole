@@ -1615,14 +1615,16 @@ function funIdeaForm(s, i){
 // Gifts are paid from the Gifts budget line. Logged gifts show in Money only as "Gift", so nothing gives a surprise away.
 const GIFT_IDEAS = ['Lip gloss','Hand and foot lotion','Handbag for work','Handbag for fun','Running shoes','Jewellery','Flowers',
   'Perfume','Skincare set','Spa day','Nice planner or journal','Photo keepsake','Silk scarf','Watch','Bluetooth earphones','Matching running kit'];
-const GIFT_SEED = {'2026-12':['Jewellery','Christmas'], '2027-01':['Running shoes','New year, new runs'], '2027-02':['Flowers','Valentine’s'],
-  '2027-03':['Lip gloss','With hand and foot lotion'], '2027-04':['Handbag for fun','Easter'], '2027-05':['Spa day',''], '2027-06':['Handbag for work','']};
+const GIFT_SEED = {'2026-12':['Jewellery','Christmas'], '2027-01':['Lip gloss',''], '2027-02':['Flowers','Valentine’s'],
+  '2027-03':['Lip gloss','With hand and foot lotion'], '2027-04':['Running shoes',''], '2027-05':['Spa day',''], '2027-06':['Handbag for work','Her birthday, plus a treat']};
+// prices from the private budgets (Gifts line per month); December was planned before those budgets
+const GIFT_COST = {'2027-01':30000, '2027-02':40000, '2027-03':50000, '2027-04':120000, '2027-05':120000, '2027-06':300000};
 function giftsOf(pid){
   const f = funOf(pid);
   if (!f.gifts){
     const p = S.profiles.find(x => x.id === pid), mine = p && /^tim/i.test(p.name);
     f.gifts = {ideas:GIFT_IDEAS.map(name => ({id:uid(), name, cost:0})), months:{}};
-    if (mine) for (const [ym, [name, note]] of Object.entries(GIFT_SEED)) f.gifts.months[ym] = [{id:uid(), name, note, cost:0, date:ym === '2026-12' ? '2026-12-25' : '', given:false}];
+    if (mine) for (const [ym, [name, note]] of Object.entries(GIFT_SEED)) f.gifts.months[ym] = [{id:uid(), name, note, cost:GIFT_COST[ym] || 0, date:ym === '2026-12' ? '2026-12-25' : '', given:false}];
   }
   return f.gifts;
 }

@@ -1,5 +1,5 @@
 // Kikole service worker: lets the app open offline. Always tries the network first so updates show up.
-const CACHE = 'kikole-v5';
+const CACHE = 'kikole-v6';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

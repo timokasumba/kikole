@@ -104,6 +104,40 @@ h2 .cnt{margin-left:auto;font-weight:600;letter-spacing:0;color:var(--muted)}
 .btn.small{min-height:36px;padding:7px 12px;font-size:13px}
 .add-row{margin-top:18px}
 
+/* F27 goals (private) */
+.goals-cta{display:flex;align-items:center;gap:12px;width:100%;text-align:left;cursor:pointer;margin-top:12px;font:inherit;color:inherit}
+.goals-cta .em{font-size:26px;flex:none}
+.goals-cta .grow{flex:1;min-width:0}
+.goals-cta b{display:block;font-size:16px}
+.goals-cta small{color:var(--muted);font-size:13px}
+.goals-cta .read{font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap}
+.fy-bar{height:8px;border-radius:999px;background:var(--surface-2);overflow:hidden;margin:8px 0 4px}
+.fy-bar i{display:block;height:100%;background:var(--mustard);border-radius:999px}
+.area-head{display:flex;align-items:center;justify-content:space-between}
+.area-head h2{margin:0}
+.area{margin-top:24px}
+.area .area-head{margin-bottom:10px}
+.goal{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;cursor:pointer;font-weight:500;line-height:1.4}
+.goal .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;margin-top:7px}
+.goal.won{background:var(--accent-soft);border-color:transparent}
+.goal.won .dot{background:none;width:auto;height:auto;margin-top:0;color:var(--accent);font-weight:700}
+.goal span{flex:1;min-width:0;overflow-wrap:anywhere}
+.goal-add{border:1px dashed var(--line);background:none;border-radius:14px;padding:10px 14px;color:var(--muted);font-weight:600;cursor:pointer;text-align:left}
+textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px;resize:vertical;min-height:84px}
+textarea:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+
+.fun-slot{display:block;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px;cursor:pointer;font:inherit;color:inherit}
+.fun-slot.done{background:var(--accent-soft);border-color:transparent}
+.fun-slot .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.fun-slot .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:700}
+.fun-slot .what{display:block;font-size:16px;font-weight:600;margin-top:4px}
+.fun-slot .what.none{color:var(--muted);font-weight:500}
+.fun-slot small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;font:inherit;font-size:13px;color:inherit}
+.chip small{color:var(--muted);font-weight:500;margin-left:4px}
+.chip.add{border-style:dashed;color:var(--muted)}
+
 /* tabs */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));display:flex;justify-content:center;z-index:10}
 nav.tabs .inner{display:flex;max-width:560px;width:100%}
@@ -467,10 +501,13 @@ if (!Array.isArray(S.expenses)) S.expenses = [];
 // budget plans are private: kept in their own space (S.vault), never in the space shared with a partner
 if (!S.plans || typeof S.plans !== 'object') S.plans = {};
 if (!S.vault) S.vault = {code:null, error:null};
+// yearly goals are private too, and travel in the same private space as budgets
+if (!S.goals || typeof S.goals !== 'object') S.goals = {};
+if (!S.fun || typeof S.fun !== 'object') S.fun = {}; // monthly fun plan, private like budgets
 // sync: code = shared-space secret, owned = people tracked on THIS phone (others are partners, read-only here)
 if (!S.sync) S.sync = {code:null, owned:S.profiles.map(p => p.id), lastSync:0, error:null};
 function save(){ try { localStorage.setItem(STORE, JSON.stringify(S)); } catch(e){} }
-const ui = {tab:'today', stats:'week', weekOffset:0, monthOffset:0, moneyOffset:0, quoteShift:0, money:'spend', planOffset:0};
+const ui = {funOffset:0, tab:'today', stats:'week', weekOffset:0, monthOffset:0, moneyOffset:0, quoteShift:0, money:'spend', planOffset:0};
 
 const isOwned = id => S.sync.owned.includes(id);
 const profile = () => S.profiles.find(p => p.id === S.active);
@@ -640,6 +677,18 @@ const inviteLink = () => location.origin + location.pathname + '#join=' + S.sync
 // Budgets live in a second space whose code stays on your own phone(s). It is never shared with a partner
 // and never part of payload(), so a partner's phone never receives them.
 const PLAN_ID = pid => 'plan-' + pid;
+const GOALS_ID = pid => 'goals-' + pid;
+const FUN_ID = pid => 'fun-' + pid;
+function touchFun(pid){
+  const f = S.fun[pid]; if (!f) return;
+  f.updatedAt = Date.now(); save();
+  clearTimeout(vaultTimer); vaultTimer = setTimeout(vaultSync, 1200);
+}
+function touchGoals(pid){
+  const g = S.goals[pid]; if (!g) return;
+  g.updatedAt = Date.now(); save();
+  clearTimeout(vaultTimer); vaultTimer = setTimeout(vaultSync, 1200);
+}
 const planLink = () => location.origin + location.pathname + '#plan=' + S.vault.code;
 let vaultBusy = false, vaultAgain = false, vaultTimer = null;
 function touchPlan(pid){
@@ -650,7 +699,9 @@ function touchPlan(pid){
 async function vaultSync(){
   if (vaultBusy){ vaultAgain = true; return; }
   const mine = () => S.sync.owned.filter(id => S.plans[id] && Object.keys(S.plans[id].months || {}).length);
-  if (!S.vault.code && !mine().length) return;
+  const myGoals = () => S.sync.owned.filter(id => S.goals[id] && S.goals[id].updatedAt);
+  const myFun = () => S.sync.owned.filter(id => S.fun[id] && S.fun[id].updatedAt);
+  if (!S.vault.code && !mine().length && !myGoals().length && !myFun().length) return;
   vaultBusy = true;
   try {
     if (!S.vault.code){ const c = newCode(); await rpc('kikole_create', {p_secret:c}); S.vault.code = c; save(); }
@@ -661,6 +712,22 @@ async function vaultSync(){
     for (const id of S.sync.owned){
       const m = remote.get(PLAN_ID(id)), plan = m && m.money && m.money.plan;
       if (plan && (!S.plans[id] || (S.plans[id].updatedAt || 0) < (m.updatedAt || 0))) S.plans[id] = Object.assign({months:{}}, plan, {updatedAt:m.updatedAt});
+      const gm = remote.get(GOALS_ID(id)), goals = gm && gm.money && gm.money.goals;
+      if (goals && (!S.goals[id] || (S.goals[id].updatedAt || 0) < (gm.updatedAt || 0))) S.goals[id] = Object.assign({areas:[]}, goals, {updatedAt:gm.updatedAt, read:Object.assign({}, goals.read, S.goals[id] && S.goals[id].read)});
+    }
+    for (const id of S.sync.owned){
+      const fm = remote.get(FUN_ID(id)), fun = fm && fm.money && fm.money.fun;
+      if (fun && (!S.fun[id] || (S.fun[id].updatedAt || 0) < (fm.updatedAt || 0))) S.fun[id] = Object.assign({months:{}, ideas:{}}, fun, {updatedAt:fm.updatedAt});
+    }
+    for (const id of myFun()){
+      const m = remote.get(FUN_ID(id)), f = S.fun[id];
+      if (!m || (f.updatedAt || 0) > (m.updatedAt || 0))
+        await rpc('kikole_push', {p_secret:code, p_member:{id:FUN_ID(id), name:'Fun', style:'muscle', habits:[], money:{fun:f}, updatedAt:f.updatedAt}});
+    }
+    for (const id of myGoals()){
+      const m = remote.get(GOALS_ID(id)), g = S.goals[id];
+      if (!m || (g.updatedAt || 0) > (m.updatedAt || 0))
+        await rpc('kikole_push', {p_secret:code, p_member:{id:GOALS_ID(id), name:'Goals', style:'muscle', habits:[], money:{goals:g}, updatedAt:g.updatedAt}});
     }
     for (const id of mine()){
       const m = remote.get(PLAN_ID(id)), p = S.plans[id];
@@ -669,10 +736,10 @@ async function vaultSync(){
     }
     S.vault.error = null;
   } catch(e){
-    S.vault.error = /unknown code|invalid code/.test(e.message) ? 'Your private budget link no longer works.' : 'Offline. Will retry.';
+    S.vault.error = /unknown code|invalid code/.test(e.message) ? 'Your private link no longer works.' : 'Offline. Will retry.';
   } finally {
     vaultBusy = false; save();
-    if (ui.tab === 'money' && ui.money === 'plan') render();
+    if ((ui.tab === 'money' && ui.money === 'plan') || ui.tab === 'goals' || ui.tab === 'fun' || ui.tab === 'gifts' || ui.tab === 'today') render();
     if (vaultAgain){ vaultAgain = false; vaultSync(); }
   }
 }
@@ -737,7 +804,7 @@ function render(){
   $('#who').innerHTML = `<span class="avatar">${esc(p.name.slice(0,1).toUpperCase())}</span>${esc(p.name)} <span aria-hidden="true">${p.style==='muscle'?'💪':'✨'}</span>`;
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === ui.tab));
   if (ui.tab === 'week' || ui.tab === 'month'){ ui.stats = ui.tab; ui.tab = 'stats'; }
-  const v = {today:todayView, stats:statsView, money:moneyView, together:togetherView, habits:habitsView}[ui.tab] || todayView;
+  const v = {today:todayView, stats:statsView, money:moneyView, together:togetherView, habits:habitsView, goals:goalsView, fun:funView, gifts:giftsView}[ui.tab] || todayView;
   $('#view').innerHTML = v();
 }
 
@@ -795,7 +862,7 @@ function todayView(){
   const greet = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
   const all = myHabits();
   const hs = all.filter(h => scheduled(h,t));
-  let html = `<p class="eyebrow">${fmtLong(t)}</p><h1>${greet}, ${esc(p.name)}</h1>${installCard()}${quoteCard()}`;
+  let html = `<p class="eyebrow">${fmtLong(t)}</p><h1>${greet}, ${esc(p.name)}</h1>${installCard()}${goalsCard()}${funCard()}${giftsCard()}${quoteCard()}`;
   if (!all.length){
     return html + `<div class="empty"><span class="em">🌱</span>No habits yet. Add the first one you want to build.<div class="add-row"><button class="btn" data-action="add-habit">+ Add a habit</button></div></div>`;
   }
@@ -1127,7 +1194,7 @@ const CATS = [
   ['food','Food','🍲'], ['transport','Transport','🚕'], ['airtime','Airtime & data','📱'], ['bills','Bills','💡'],
   ['rent','Rent','🏠'], ['shopping','Shopping','🛍️'], ['fun','Fun','🎉'], ['health','Health','💊'],
   ['family','Family & gifts','🎁'], ['giving','Church & giving','🙏'], ['business','Business','💼'],
-  ['debt','Debt','💳'], ['education','Education','🎓'], ['dates','Dates','❤️'], ['cafes','Cafés','☕'], ['household','Household & care','🧴'],
+  ['debt','Debt','💳'], ['education','Education','🎓'], ['dates','Dates','❤️'], ['cafes','Cafés','☕'], ['household','Household & care','🧴'], ['gifts','Gifts','🎀'],
   ['other','Other','📦']
 ];
 const CURRENCIES = ['UGX','KES','TZS','RWF','USD','EUR','GBP'];
@@ -1317,10 +1384,11 @@ function planView(){
     <button class="btn ghost" data-action="plan-delete-month">Delete month</button></div>`;
   return html + privateCard();
 }
-function privateCard(){
-  if (!S.vault.code) return `<p class="private-note">🔒 Only you can see your budget. Your partner can’t, even in a shared space.</p>`;
-  return `<p class="private-note">🔒 Only you can see your budget. Your partner can’t, even in a shared space.${S.vault.error ? ' ' + esc(S.vault.error) : ''}</p>
-    ${S.vault.saved ? '' : `<div class="card invite" style="margin-top:12px">🔑 <b>Save your private budget link</b> somewhere only you can reach, like a note to yourself. It brings your budgets back on a new phone. Don’t send it to your partner.
+function privateCard(what){
+  what = what || 'budget';
+  if (!S.vault.code) return `<p class="private-note">🔒 Only you can see your ${what}. Your partner can’t, even in a shared space.</p>`;
+  return `<p class="private-note">🔒 Only you can see your ${what}. Your partner can’t, even in a shared space.${S.vault.error ? ' ' + esc(S.vault.error) : ''}</p>
+    ${S.vault.saved ? '' : `<div class="card invite" style="margin-top:12px">🔑 <b>Save your private link</b> somewhere only you can reach, like a note to yourself. It brings your budgets and goals back on a new phone. Don’t send it to your partner.
     <div class="row" style="margin-top:10px"><button class="btn small" data-action="copy-plan-link">Copy link</button><button class="btn small ghost" data-action="plan-link-saved">I’ve saved it</button></div></div>`}`;
 }
 function planMonthForm(){
@@ -1360,6 +1428,275 @@ function planLineForm(l){
 }
 
 /* ---------- sheets ---------- */
+/* ---------- yearly goals (private to this person) ---------- */
+// The year runs with Uganda's government financial year: 1 July to 30 June. F27 = Jul 2026 – Jun 2027.
+const fyOf = d => d.getMonth() >= 6 ? d.getFullYear() + 1 : d.getFullYear();
+const fyLabel = y => 'F' + String(y).slice(-2);
+const F27_SEED = [
+  ['🙏','Spiritual',['Read the Bible cover to cover (on track with my 6-month Bible plan)','Meditate on the Word of God every day, with scripture playing as I sleep','Pray every day: morning and bedtime prayer with Gloria','A reinforcing prayer call every day with Pastor Thomas or Judith, alternating days']],
+  ['💼','Business & career',['Register and launch Lantern','Build out Jifunze','Build out one more business opportunity (clarity coming soon)','Keep building my career','Secure at least $20,000 in grants (Mastercard grant applied, more applications to come)','Secure $30,000 in B2B2C partnerships for Jifunze','Educate 20,000 people through Jifunze in Uganda, Kenya and Rwanda','Hold 3 business events across Uganda, Kenya and Rwanda']],
+  ['🏡','Real estate',['Buy 1 plot of land on Entebbe Road worth UGX 10–15 million']],
+  ['👨‍👩‍👧','Family',['Visit my siblings every month','Visit Jaja every quarter','Give to a family member every month','Support family with school fees, especially my cousin Anna']],
+  ['💞','Gloria',['3 dates a month','A gift for Gloria every month','Pray with Gloria every day','Bible study together every Tuesday','3 holidays together: Nairobi, plus staycations like Kampala and Jinja']],
+  ['🎓','Education',['Complete CIM Level 6','Complete Year 1 of my Accounting, Finance and Banking degree at Nexus University (semester 1 done)','Become a technical and use-case expert in AI through Udemy micro-certifications']],
+  ['💰','Finances',['Be debt-free, or make big headway towards it','Grow my monthly income to $5,000','Save 3 months of expenses']],
+  ['🌍','Quality of life',['One fun activity with Gloria every month (karting, painting, horse riding, pottery, poetry nights, gaming, picnics, art galleries)','Eat out with Gloria once a month, even somewhere cheap','A family activity with my siblings every month']],
+  ['🏃','Health',['Work out every week','Run marathons, local and at least 1 international (Nairobi Marathon)','Learn golf and become an avid golfer']]
+];
+function goalsOf(pid){
+  if (!S.goals[pid]){
+    const p = S.profiles.find(x => x.id === pid);
+    // Tim's own F27 list; anyone else starts empty. updatedAt 0 so a copy saved online always wins.
+    const seed = p && /^tim/i.test(p.name) ? F27_SEED : [];
+    S.goals[pid] = {fy:2027, updatedAt:0, read:{}, areas:seed.map(([emoji, name, items]) => ({id:uid(), emoji, name, items:items.map(text => ({id:uid(), text}))}))};
+  }
+  const g = S.goals[pid]; if (!g.read) g.read = {}; if (!g.areas) g.areas = []; if (!g.fy) g.fy = 2027;
+  return g;
+}
+function goalsCard(){
+  const p = profile(), g = goalsOf(p.id), n = g.areas.reduce((s,a) => s + a.items.length, 0);
+  const read = g.read[key(today())];
+  return `<button class="card goals-cta" data-action="tab" data-tab="goals">
+    <span class="em" aria-hidden="true">🎯</span>
+    <span class="grow"><b>My ${fyLabel(g.fy)} goals</b><small>${n ? `${n} goal${n===1?'':'s'} across ${g.areas.length} area${g.areas.length===1?'':'s'}. Read them to start your day.` : 'Write down what this year is for.'}</small></span>
+    <span class="read">${read ? 'Read today ✓' : 'Read →'}</span></button>`;
+}
+function goalsView(){
+  const p = profile(), g = goalsOf(p.id), t = today(), tk = key(t);
+  if (!g.read[tk]){ g.read[tk] = 1; save(); } // kept on this phone only, so opening the page never overwrites goals saved online
+  const start = new Date(g.fy - 1, 6, 1), end = new Date(g.fy, 5, 30);
+  const total = Math.round((end - start) / 864e5) + 1;
+  const day = Math.min(total, Math.max(0, Math.round((t - start) / 864e5) + 1));
+  const left = total - day, won = g.areas.reduce((s,a) => s + a.items.filter(i => i.won).length, 0), all = g.areas.reduce((s,a) => s + a.items.length, 0);
+  let html = `<div class="seg-nav" style="justify-content:flex-start"><button class="icon-btn" data-action="tab" data-tab="today" aria-label="Back to Today">${ICON.left}</button><span class="muted">Today</span></div>
+    <p class="eyebrow">${fyLabel(g.fy)} · 1 July ${g.fy - 1} to 30 June ${g.fy}</p><h1>My ${fyLabel(g.fy)} goals</h1>
+    <div class="card"><div class="area-head"><b>${t < start ? `${fyLabel(g.fy)} hasn’t started yet` : t > end ? `${fyLabel(g.fy)} is over` : `Day ${day} of ${total}`}</b><span class="muted">${all ? `${won} of ${all} achieved` : ''}</span></div>
+      <div class="fy-bar"><i style="width:${Math.round(day/total*100)}%"></i></div>
+      <span class="muted">${t >= start && t <= end ? `${left} day${left===1?'':'s'} left in the year. Work really hard on these.` : ''}</span></div>`;
+  for (const a of g.areas){
+    html += `<section class="area"><div class="area-head"><h2>${esc(a.emoji || '')} ${esc(a.name)}</h2>
+      <button class="icon-btn" data-action="goal-area" data-id="${esc(a.id)}" aria-label="Edit ${esc(a.name)}">${ICON.edit}</button></div>
+      <div class="list">${a.items.map(i => `<button class="goal ${i.won?'won':''}" data-action="goal-edit" data-area="${esc(a.id)}" data-id="${esc(i.id)}">
+        <i class="dot" aria-hidden="true">${i.won ? '✓' : ''}</i><span>${esc(i.text)}</span></button>`).join('')}
+      <button class="goal-add" data-action="goal-edit" data-area="${esc(a.id)}">+ Add a goal</button></div></section>`;
+  }
+  if (!g.areas.length) html += `<div class="empty"><span class="em">🎯</span>No goals yet. Start with an area of life, like Spiritual or Health.</div>`;
+  html += `<div class="add-row"><button class="btn ghost block" data-action="goal-area">+ Add an area</button></div>`;
+  return html + privateCard('goals');
+}
+function goalAreaForm(a){
+  const isNew = !a; a = a || {emoji:'', name:''};
+  return `<form data-form="goal-area" data-id="${isNew ? '' : esc(a.id)}"><h3>${isNew ? 'Add an area' : 'Edit area'}</h3>
+    <div class="two"><div><label class="f" for="ganame">Name</label><input type="text" id="ganame" name="name" maxlength="40" required autocomplete="off" placeholder="Health" value="${esc(a.name)}"></div>
+    <div><label class="f" for="gaemoji">Emoji</label><input type="text" id="gaemoji" name="emoji" maxlength="8" autocomplete="off" placeholder="🏃" value="${esc(a.emoji || '')}" data-nofocus></div></div>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="goal-area-delete" data-id="${esc(a.id)}">Delete area</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">${isNew ? 'Add' : 'Save'}</button></div></form>`;
+}
+function goalForm(a, i){
+  const isNew = !i; i = i || {text:'', won:false};
+  return `<form data-form="goal" data-area="${esc(a.id)}" data-id="${isNew ? '' : esc(i.id)}"><h3>${isNew ? 'Add a goal' : 'Edit goal'}</h3>
+    <p class="sub">${esc(a.emoji || '')} ${esc(a.name)}</p>
+    <label class="f" for="gtext">Goal</label>
+    <textarea id="gtext" name="text" maxlength="300" required placeholder="What do you want this year?">${esc(i.text)}</textarea>
+    <label class="check-line"><input type="checkbox" name="won" ${i.won ? 'checked' : ''}> Achieved 🎉</label>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="goal-delete" data-area="${esc(a.id)}" data-id="${esc(i.id)}">Delete</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">${isNew ? 'Add' : 'Save'}</button></div></form>`;
+}
+
+/* ---------- monthly fun planner (private) ---------- */
+// One activity and one meal out with Gloria, and one activity with the siblings, every month,
+// checked against this month's Budget: the Dates line pays for Gloria plans, Family & gifts for the siblings.
+const FUN_SLOTS = [
+  {id:'activity', label:'Activity with Gloria', emoji:'🎨', cat:'dates', split:true},
+  {id:'eat', label:'Eating out with Gloria', emoji:'🍽️', cat:'dates', split:true},
+  {id:'siblings', label:'Siblings activity', emoji:'🍕', cat:'family', split:false}
+];
+const FUN_IDEAS = {
+  activity:['Go-karting','Painting session','Horse riding','Pottery class','Poetry night','Gaming place','Picnic','Art gallery'],
+  eat:['Somewhere new and cheap','Our favourite spot','Street food night'],
+  siblings:['Order in pizza','Movie night at home','Board games','Cinema','Go-karting','Chill and order in food']
+};
+const funSlot = id => FUN_SLOTS.find(s => s.id === id);
+function funOf(pid){
+  if (!S.fun[pid]) S.fun[pid] = {updatedAt:0, months:{}, ideas:Object.fromEntries(Object.entries(FUN_IDEAS).map(([k, v]) => [k, v.map(name => ({id:uid(), name, cost:0}))]))};
+  const f = S.fun[pid]; if (!f.months) f.months = {}; if (!f.ideas) f.ideas = {};
+  FUN_SLOTS.forEach(s => { if (!f.ideas[s.id]) f.ideas[s.id] = []; });
+  return f;
+}
+const myShare = x => Math.round((x.cost || 0) * (x.share == null ? 100 : x.share) / 100);
+function funCard(){
+  const f = funOf(S.active), m = f.months[planMonthKey(0)] || {}, n = FUN_SLOTS.filter(s => m[s.id] && m[s.id].name).length;
+  const label = today().toLocaleDateString(undefined, {month:'long'});
+  return `<button class="card goals-cta" data-action="fun-open">
+    <span class="em" aria-hidden="true">🎉</span>
+    <span class="grow"><b>${esc(label)}’s fun</b><small>${n === FUN_SLOTS.length ? 'All planned: an activity, a meal out and time with the siblings.' : `${n} of ${FUN_SLOTS.length} planned. Pick something that fits the budget.`}</small></span>
+    <span class="read">Plan →</span></button>`;
+}
+function funView(){
+  const p = profile(), cur = p.currency || 'UGX', f = funOf(p.id), ym = planMonthKey(ui.funOffset);
+  const label = parse(ym + '-01').toLocaleDateString(undefined, {month:'long', year:'numeric'});
+  const m = f.months[ym] || {}, plan = planOf(p.id).months[ym], byPlan = plan ? planByCat(plan) : {};
+  const spentIn = c => expensesOf(p.id).filter(e => e.date.startsWith(ym) && e.cat === c).reduce((s,e) => s + e.amt, 0);
+  const money = n => fmtMoney(n, cur);
+  let html = `<div class="seg-nav" style="justify-content:flex-start"><button class="icon-btn" data-action="tab" data-tab="today" aria-label="Back to Today">${ICON.left}</button><span class="muted">Today</span></div>
+    <h1>Fun this month</h1>
+    <div class="seg-nav"><button class="icon-btn" data-action="fun-prev" aria-label="Previous month" ${ui.funOffset <= -12 ? 'disabled style="visibility:hidden"' : ''}>${ICON.left}</button>
+    <strong>${esc(label)}<span class="sub">Quality of life</span></strong>
+    <button class="icon-btn" data-action="fun-next" aria-label="Next month" ${ui.funOffset >= 12 ? 'disabled style="visibility:hidden"' : ''}>${ICON.right}</button></div>`;
+  // budget check, one pot per category
+  html += `<div class="card rates">`;
+  for (const c of [...new Set(FUN_SLOTS.map(s => s.cat))]){
+    const cc = catOf(c), budget = byPlan[c] || 0, spent = spentIn(c);
+    const planned = FUN_SLOTS.filter(s => s.cat === c && m[s.id] && m[s.id].name && !m[s.id].done).reduce((t,s) => t + myShare(m[s.id]), 0);
+    const left = budget - spent - planned, used = spent + planned;
+    html += `<div class="rate"><span class="r-n">${cc[2]} ${esc(cc[1])} budget</span>
+      <span class="r-v">${budget ? `${left < 0 ? `<span style="color:var(--warn)">${money(-left)} over</span>` : `${money(left)} free`}` : 'not budgeted'}</span>
+      <div class="meter ${budget && used > budget ? 'over' : budget && used/budget > .85 ? 'warn' : ''}"><i style="width:${budget ? Math.min(100, used/budget*100) : 0}%"></i></div>
+      <small class="muted">${budget ? `${money(budget)} budgeted · ${money(spent)} spent · ${money(planned)} planned (your share)` : `Add a ${esc(cc[1])} line to ${esc(label)}’s budget to see what’s free.`}</small></div>`;
+  }
+  html += `</div>${plan ? '' : `<p class="private-note">No budget for ${esc(label)} yet. <button class="link-btn" data-action="fun-budget">Open Budget</button></p>`}`;
+  for (const s of FUN_SLOTS){
+    const x = m[s.id];
+    html += `<h2>${s.emoji} ${esc(s.label)}</h2>
+      <button class="fun-slot ${x && x.done ? 'done' : ''}" data-action="fun-slot" data-id="${s.id}">
+        <span class="top"><span class="lbl">${x && x.done ? 'Done ✓' : x && x.name ? 'Planned' : 'Not planned yet'}</span>${x && x.date ? `<span class="muted">${esc(parse(x.date).toLocaleDateString(undefined,{weekday:'short', day:'numeric', month:'short'}))}</span>` : ''}</span>
+        <span class="what ${x && x.name ? '' : 'none'}">${x && x.name ? esc(x.name) : 'Tap to plan, or pick an idea below'}</span>
+        ${x && x.name && x.cost ? `<small>${money(x.cost)}${s.split && x.share < 100 ? ` · you ${x.share}% (${money(myShare(x))}), Gloria ${100 - x.share}% (${money(x.cost - myShare(x))})` : ''}</small>` : ''}
+        ${x && x.note ? `<small>${esc(x.note)}</small>` : ''}
+      </button>
+      <div class="chips" style="margin-top:8px">${f.ideas[s.id].map(i => `<button class="chip" data-action="fun-idea" data-slot="${s.id}" data-id="${esc(i.id)}">${esc(i.name)}${i.cost ? `<small>${money(i.cost).replace(cur + ' ', '')}</small>` : ''}</button>`).join('')}
+        <button class="chip add" data-action="fun-idea" data-slot="${s.id}">+ Idea</button></div>`;
+  }
+  return html + privateCard('fun plans');
+}
+function funSlotForm(s, x){
+  x = x || {name:'', cost:'', share:s.split ? 100 : 100, date:'', note:'', done:false};
+  const cur = profile().currency || 'UGX', share = x.share == null ? 100 : x.share;
+  return `<form data-form="fun-slot" data-id="${s.id}"><h3>${s.emoji} ${esc(s.label)}</h3>
+    <p class="sub">${esc(parse(planMonthKey(ui.funOffset) + '-01').toLocaleDateString(undefined,{month:'long', year:'numeric'}))} · paid from your ${esc(catOf(s.cat)[1])} budget</p>
+    <label class="f" for="fsname">What</label>
+    <input type="text" id="fsname" name="name" maxlength="60" required autocomplete="off" placeholder="${esc((FUN_IDEAS[s.id] || [''])[0])}" value="${esc(x.name)}">
+    <div class="two-even">
+      <div><label class="f" for="fscost">Total cost (${esc(cur)})</label><input type="text" id="fscost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0" value="${x.cost || ''}"></div>
+      <div><label class="f" for="fsdate">When</label><input type="date" id="fsdate" name="date" value="${esc(x.date || '')}"></div>
+    </div>
+    ${s.split ? `<label class="f">Your share</label>
+    <div class="seg">${[100,75,50].map(v => `<label><input type="radio" name="share" value="${v}" ${share === v ? 'checked' : ''}><span>${v === 100 ? 'All me' : `${v}% / ${100 - v}%`}</span></label>`).join('')}</div>
+    <p class="muted" style="margin:6px 0 0">You / Gloria. Agree on it together when you plan.</p>` : ''}
+    <label class="f" for="fsnote">Notes</label>
+    <input type="text" id="fsnote" name="note" maxlength="120" autocomplete="off" placeholder="Where, what to book, what to bring" value="${esc(x.note || '')}" data-nofocus>
+    <label class="check-line"><input type="checkbox" name="done" ${x.done ? 'checked' : ''}> We did it 🎉</label>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${x.name ? `<button type="button" class="btn danger" data-action="fun-clear" data-id="${s.id}">Clear</button>` : ''}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">Save</button></div></form>`;
+}
+function funIdeaForm(s, i){
+  const isNew = !i, cur = profile().currency || 'UGX'; i = i || {name:'', cost:''};
+  return `<form data-form="fun-idea" data-slot="${s.id}" data-id="${isNew ? '' : esc(i.id)}"><h3>${isNew ? 'Add an idea' : esc(i.name)}</h3>
+    <p class="sub">${s.emoji} ${esc(s.label)}</p>
+    <label class="f" for="finame">Idea</label>
+    <input type="text" id="finame" name="name" maxlength="60" required autocomplete="off" value="${esc(i.name)}" ${isNew ? '' : 'data-nofocus'}>
+    <label class="f" for="ficost">Usual cost (${esc(cur)}, optional)</label>
+    <input type="text" id="ficost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0" value="${i.cost || ''}" data-nofocus>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="fun-idea-delete" data-slot="${s.id}" data-id="${esc(i.id)}">Delete</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button>
+      <button type="submit" class="btn ${isNew ? '' : 'ghost'}" name="go" value="save">Save</button>
+      ${isNew ? '' : `<button type="submit" class="btn" name="go" value="plan">Plan it</button>`}</div></form>`;
+}
+
+/* ---------- gift calendar for Gloria (private, kept with the fun plans) ---------- */
+// Gifts are paid from the Gifts budget line. Logged gifts show in Money only as "Gift", so nothing gives a surprise away.
+const GIFT_IDEAS = ['Lip gloss','Hand and foot lotion','Handbag for work','Handbag for fun','Running shoes','Jewellery','Flowers',
+  'Perfume','Skincare set','Spa day','Nice planner or journal','Photo keepsake','Silk scarf','Watch','Bluetooth earphones','Matching running kit'];
+const GIFT_SEED = {'2026-12':['Jewellery','Christmas'], '2027-01':['Running shoes','New year, new runs'], '2027-02':['Flowers','Valentine’s'],
+  '2027-03':['Lip gloss','With hand and foot lotion'], '2027-04':['Handbag for fun','Easter'], '2027-05':['Spa day',''], '2027-06':['Handbag for work','']};
+function giftsOf(pid){
+  const f = funOf(pid);
+  if (!f.gifts){
+    const p = S.profiles.find(x => x.id === pid), mine = p && /^tim/i.test(p.name);
+    f.gifts = {ideas:GIFT_IDEAS.map(name => ({id:uid(), name, cost:0})), months:{}};
+    if (mine) for (const [ym, [name, note]] of Object.entries(GIFT_SEED)) f.gifts.months[ym] = [{id:uid(), name, note, cost:0, date:ym === '2026-12' ? '2026-12-25' : '', given:false}];
+  }
+  return f.gifts;
+}
+function fyMonths(){
+  const t = today(), fy = fyOf(t), out = [];
+  for (let d = new Date(t.getFullYear(), t.getMonth(), 1); d <= new Date(fy, 5, 1); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) out.push(key(d).slice(0,7));
+  return out;
+}
+function giftsCard(){
+  const g = giftsOf(S.active), ym = planMonthKey(0), list = g.months[ym] || [];
+  const next = list.find(x => !x.given);
+  return `<button class="card goals-cta" data-action="gifts-open">
+    <span class="em" aria-hidden="true">🎀</span>
+    <span class="grow"><b>Gifts for Gloria</b><small>${next ? `This month: ${esc(next.name)}${next.note ? ' · ' + esc(next.note) : ''}` : list.length ? 'This month’s gift is given ✓' : 'Nothing planned this month yet.'}</small></span>
+    <span class="read">Calendar →</span></button>`;
+}
+function giftsView(){
+  const p = profile(), cur = p.currency || 'UGX', g = giftsOf(p.id), money = n => fmtMoney(n, cur);
+  const fy = fyOf(today());
+  let html = `<div class="seg-nav" style="justify-content:flex-start"><button class="icon-btn" data-action="tab" data-tab="today" aria-label="Back to Today">${ICON.left}</button><span class="muted">Today</span></div>
+    <p class="eyebrow">${fyLabel(fy)} gift calendar</p><h1>Gifts for Gloria</h1>
+    <p class="muted" style="margin-top:-8px">One gift a month. Each month is checked against the Gifts line in that month’s Budget.</p>`;
+  for (const ym of fyMonths()){
+    const list = g.months[ym] || [], plan = planOf(p.id).months[ym], budget = plan ? (planByCat(plan).gifts || 0) : 0;
+    const planned = list.reduce((s,x) => s + (x.cost || 0), 0);
+    const label = parse(ym + '-01').toLocaleDateString(undefined, {month:'long', year:'numeric'});
+    html += `<h2>${esc(label)}${ym === planMonthKey(0) ? ' <span class="now">NOW</span>' : ''}</h2><div class="list">`;
+    html += list.map(x => `<button class="fun-slot ${x.given ? 'done' : ''}" data-action="gift" data-ym="${ym}" data-id="${esc(x.id)}">
+        <span class="top"><span class="lbl">${x.given ? 'Given ✓' : 'Planned'}</span>${x.date ? `<span class="muted">${esc(parse(x.date).toLocaleDateString(undefined,{weekday:'short', day:'numeric', month:'short'}))}</span>` : ''}</span>
+        <span class="what">${esc(x.name)}</span>
+        <small>${[x.note ? esc(x.note) : '', x.cost ? money(x.cost) : 'Add a price'].filter(Boolean).join(' · ')}</small></button>`).join('');
+    html += `<button class="goal-add" data-action="gift" data-ym="${ym}">+ Add a gift</button></div>
+      <p class="muted" style="margin:6px 2px 0">${budget ? `${money(planned)} planned of ${money(budget)} in the Gifts budget${planned > budget ? ' · <span style="color:var(--warn)">over budget</span>' : ''}` : plan ? `No Gifts line in this month’s budget yet${planned ? ` (${money(planned)} planned)` : ''}.` : `No budget for this month yet${planned ? ` (${money(planned)} planned)` : ''}.`}</p>`;
+  }
+  html += `<h2>Gift ideas</h2><div class="chips">${g.ideas.map(i => `<button class="chip" data-action="gift-idea" data-id="${esc(i.id)}">${esc(i.name)}${i.cost ? `<small>${money(i.cost).replace(cur + ' ', '')}</small>` : ''}</button>`).join('')}
+    <button class="chip add" data-action="gift-idea">+ Idea</button></div>
+    <p class="muted" style="margin-top:8px">Tap an idea to set its usual price or put it in a month.</p>`;
+  return html + privateCard('gift plans');
+}
+function giftForm(ym, x){
+  const isNew = !x, cur = profile().currency || 'UGX', g = giftsOf(S.active); x = x || {name:'', note:'', cost:'', date:'', given:false};
+  const months = fyMonths(); if (!months.includes(ym)) months.unshift(ym);
+  return `<form data-form="gift" data-ym="${ym}" data-id="${isNew ? '' : esc(x.id)}"><h3>${isNew ? 'Add a gift' : 'Edit gift'}</h3>
+    <label class="f" for="gfname">Gift</label>
+    <input type="text" id="gfname" name="name" maxlength="60" required autocomplete="off" list="gift-ideas" placeholder="Perfume" value="${esc(x.name)}">
+    <datalist id="gift-ideas">${g.ideas.map(i => `<option value="${esc(i.name)}">`).join('')}</datalist>
+    <div class="two-even">
+      <div><label class="f" for="gfcost">Cost (${esc(cur)})</label><input type="text" id="gfcost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0" value="${x.cost || ''}" data-nofocus></div>
+      <div><label class="f" for="gfmonth">Month</label><select id="gfmonth" name="month">${months.map(m => `<option value="${m}" ${m === ym ? 'selected' : ''}>${esc(parse(m + '-01').toLocaleDateString(undefined,{month:'short', year:'numeric'}))}</option>`).join('')}</select></div>
+    </div>
+    <label class="f" for="gfdate">Day to give it (optional)</label><input type="date" id="gfdate" name="date" value="${esc(x.date || '')}">
+    <label class="f" for="gfnote">Notes</label>
+    <input type="text" id="gfnote" name="note" maxlength="120" autocomplete="off" placeholder="Occasion, colour, size, where to buy" value="${esc(x.note || '')}" data-nofocus>
+    <label class="check-line"><input type="checkbox" name="given" ${x.given ? 'checked' : ''}> Given 🎁</label>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="gift-delete" data-ym="${ym}" data-id="${esc(x.id)}">Delete</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">${isNew ? 'Add' : 'Save'}</button></div></form>`;
+}
+function giftIdeaForm(i){
+  const isNew = !i, cur = profile().currency || 'UGX'; i = i || {name:'', cost:''};
+  return `<form data-form="gift-idea" data-id="${isNew ? '' : esc(i.id)}"><h3>${isNew ? 'Add a gift idea' : esc(i.name)}</h3>
+    <label class="f" for="giname">Idea</label>
+    <input type="text" id="giname" name="name" maxlength="60" required autocomplete="off" value="${esc(i.name)}" ${isNew ? '' : 'data-nofocus'}>
+    <label class="f" for="gicost">Usual price (${esc(cur)}, optional)</label>
+    <input type="text" id="gicost" name="cost" inputmode="decimal" autocomplete="off" placeholder="0" value="${i.cost || ''}" data-nofocus>
+    <p class="err" data-err></p>
+    <div class="row">
+      ${isNew ? '' : `<button type="button" class="btn danger" data-action="gift-idea-delete" data-id="${esc(i.id)}">Delete</button>`}
+      <button type="button" class="btn ghost" data-action="close-sheet">Cancel</button>
+      <button type="submit" class="btn ${isNew ? '' : 'ghost'}" name="go" value="save">Save</button>
+      ${isNew ? '' : `<button type="submit" class="btn" name="go" value="plan">Put in a month</button>`}</div></form>`;
+}
+
 function openSheet(html){ $('#sheet-body').innerHTML = html; $('#sheet').hidden = false; const f = $('#sheet-body input[type=text]:not([readonly]):not([data-nofocus]), #sheet-body input[type=email]'); if (f && !f.value) setTimeout(() => f.focus(), 50); }
 function closeSheet(){ $('#sheet').hidden = true; $('#sheet-body').innerHTML = ''; }
 
@@ -1461,6 +1798,50 @@ document.addEventListener('click', e => {
       break;
     }
     case 'quote-next': ui.quoteShift++; render(); break;
+    case 'gifts-open': ui.tab = 'gifts'; window.scrollTo(0,0); render(); break;
+    case 'gift': { const ym = el.dataset.ym, list = giftsOf(S.active).months[ym] || []; openSheet(giftForm(ym, id ? list.find(x => x.id === id) : null)); break; }
+    case 'gift-delete': {
+      const g = giftsOf(S.active), ym = el.dataset.ym;
+      if (confirm('Delete this gift?')){ g.months[ym] = (g.months[ym] || []).filter(x => x.id !== id); touchFun(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'gift-idea': { const g = giftsOf(S.active); openSheet(giftIdeaForm(id ? g.ideas.find(i => i.id === id) : null)); break; }
+    case 'gift-idea-delete': {
+      const g = giftsOf(S.active);
+      if (confirm('Delete this idea?')){ g.ideas = g.ideas.filter(i => i.id !== id); touchFun(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'fun-open': ui.tab = 'fun'; ui.funOffset = 0; window.scrollTo(0,0); render(); break;
+    case 'fun-prev': ui.funOffset--; render(); break;
+    case 'fun-next': ui.funOffset++; render(); break;
+    case 'fun-budget': ui.tab = 'money'; ui.money = 'plan'; ui.planOffset = ui.funOffset; window.scrollTo(0,0); render(); break;
+    case 'fun-slot': { const m = funOf(S.active).months[planMonthKey(ui.funOffset)] || {}; openSheet(funSlotForm(funSlot(id), m[id])); break; }
+    case 'fun-clear': {
+      const m = funOf(S.active).months[planMonthKey(ui.funOffset)];
+      if (m && confirm('Clear this plan?')){ delete m[id]; touchFun(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'fun-idea': { const s = funSlot(el.dataset.slot); openSheet(funIdeaForm(s, id ? funOf(S.active).ideas[s.id].find(i => i.id === id) : null)); break; }
+    case 'fun-idea-delete': {
+      const f = funOf(S.active), sl = el.dataset.slot;
+      if (confirm('Delete this idea?')){ f.ideas[sl] = f.ideas[sl].filter(i => i.id !== id); touchFun(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'goal-area': { const g = goalsOf(S.active); openSheet(goalAreaForm(id ? g.areas.find(a => a.id === id) : null)); break; }
+    case 'goal-area-delete': {
+      const g = goalsOf(S.active), a = g.areas.find(x => x.id === id);
+      if (a && confirm(`Delete "${a.name}" and its ${a.items.length} goal${a.items.length===1?'':'s'}?`)){ g.areas = g.areas.filter(x => x.id !== id); touchGoals(S.active); closeSheet(); render(); }
+      break;
+    }
+    case 'goal-edit': {
+      const g = goalsOf(S.active), a = g.areas.find(x => x.id === el.dataset.area); if (!a) break;
+      openSheet(goalForm(a, id ? a.items.find(i => i.id === id) : null)); break;
+    }
+    case 'goal-delete': {
+      const a = goalsOf(S.active).areas.find(x => x.id === el.dataset.area);
+      if (a && confirm('Delete this goal?')){ a.items = a.items.filter(i => i.id !== id); touchGoals(S.active); closeSheet(); render(); }
+      break;
+    }
     case 'stats-mode': ui.stats = el.dataset.mode; render(); break;
     case 'group-by': S.groupBy = el.dataset.mode === 'area' ? 'area' : 'time'; save(); render(); break;
     case 'reminders-on':
@@ -1693,6 +2074,96 @@ document.addEventListener('submit', e => {
     if (id){ const l = m.lines.find(x => x.id === id); if (l) Object.assign(l, data); }
     else m.lines.push(Object.assign({id:uid()}, data));
     touchPlan(S.active); closeSheet(); render();
+    return;
+  }
+  if (kind === 'gift'){
+    const g = giftsOf(S.active), from = f.dataset.ym, to = (fd.get('month') || from).toString(), id = f.dataset.id;
+    const name = (fd.get('name') || '').toString().trim();
+    if (!name){ err('Name the gift.'); return; }
+    let x = id ? (g.months[from] || []).find(q => q.id === id) : null;
+    const was = x ? x.given : false;
+    const data = {name, cost:parseAmount(fd.get('cost') || ''), date:(fd.get('date') || '').toString(), note:(fd.get('note') || '').toString().trim(), given:fd.get('given') === 'on'};
+    if (x){ Object.assign(x, data); if (to !== from){ g.months[from] = g.months[from].filter(q => q !== x); (g.months[to] = g.months[to] || []).push(x); } }
+    else (g.months[to] = g.months[to] || []).push(x = Object.assign({id:uid()}, data));
+    // remember the price on the matching idea, for next time
+    const idea = g.ideas.find(i => i.name.toLowerCase() === name.toLowerCase());
+    if (idea && data.cost && !idea.cost) idea.cost = data.cost;
+    touchFun(S.active); closeSheet();
+    if (data.given && !was && !x.logged && data.cost){
+      const cur = profile().currency || 'UGX', d = data.date && data.date <= key(today()) ? data.date : key(today());
+      if (confirm(`Log ${fmtMoney(data.cost, cur)} in Money under Gifts? It will show only as "Gift".`)){
+        S.expenses.push({id:uid(), profileId:S.active, ts:Date.now(), amt:data.cost, cat:'gifts', note:'Gift', date:d});
+        x.logged = true; touchFun(S.active); touch(S.active); toast('Logged in Money ✓');
+      }
+    }
+    render();
+    return;
+  }
+  if (kind === 'gift-idea'){
+    const g = giftsOf(S.active), name = (fd.get('name') || '').toString().trim(), cost = parseAmount(fd.get('cost') || '');
+    if (!name){ err('Give the idea a name.'); return; }
+    const id = f.dataset.id;
+    if (id){ const i = g.ideas.find(x => x.id === id); if (i) Object.assign(i, {name, cost}); }
+    else g.ideas.push({id:uid(), name, cost});
+    touchFun(S.active);
+    if (e.submitter && e.submitter.value === 'plan'){
+      const months = fyMonths(), ym = months.find(m => !(g.months[m] || []).length) || months[0];
+      openSheet(giftForm(ym, null)); const ff = $('#sheet-body form'); ff.elements.name.value = name; if (cost) ff.elements.cost.value = cost;
+    } else closeSheet();
+    render();
+    return;
+  }
+  if (kind === 'fun-slot'){
+    const s = funSlot(f.dataset.id), fun = funOf(S.active), ym = planMonthKey(ui.funOffset);
+    const name = (fd.get('name') || '').toString().trim();
+    if (!name){ err('Say what you’ll do.'); return; }
+    const m = fun.months[ym] = fun.months[ym] || {}, was = m[s.id] || {};
+    const x = {name, cost:parseAmount(fd.get('cost') || ''), share:s.split ? Number(fd.get('share') || 100) : 100,
+      date:(fd.get('date') || '').toString(), note:(fd.get('note') || '').toString().trim(), done:fd.get('done') === 'on', logged:was.logged};
+    m[s.id] = x;
+    touchFun(S.active); closeSheet();
+    // just marked done: offer to log your share in Money
+    if (x.done && !was.done && !x.logged && myShare(x) > 0){
+      const cur = profile().currency || 'UGX', d = x.date && x.date.startsWith(ym) ? x.date : (ym === planMonthKey(0) ? key(today()) : ym + '-01');
+      if (confirm(`Log your share, ${fmtMoney(myShare(x), cur)}, in Money under ${catOf(s.cat)[1]}?`)){
+        S.expenses.push({id:uid(), profileId:S.active, ts:Date.now(), amt:myShare(x), cat:s.cat, note:name, date:d});
+        x.logged = true; touchFun(S.active); touch(S.active); toast('Logged in Money ✓');
+      }
+    }
+    render();
+    return;
+  }
+  if (kind === 'fun-idea'){
+    const s = funSlot(f.dataset.slot), fun = funOf(S.active), name = (fd.get('name') || '').toString().trim(), cost = parseAmount(fd.get('cost') || '');
+    if (!name){ err('Give the idea a name.'); return; }
+    const id = f.dataset.id; let i;
+    if (id){ i = fun.ideas[s.id].find(x => x.id === id); if (i) Object.assign(i, {name, cost}); }
+    else fun.ideas[s.id].push(i = {id:uid(), name, cost});
+    touchFun(S.active);
+    if (e.submitter && e.submitter.value === 'plan'){
+      const m = fun.months[planMonthKey(ui.funOffset)] || {}, was = m[s.id];
+      openSheet(funSlotForm(s, Object.assign({share:100, date:'', note:'', done:false}, was && !was.done ? {share:was.share, date:was.date, note:was.note} : {}, {name, cost})));
+    } else closeSheet();
+    render();
+    return;
+  }
+  if (kind === 'goal-area'){
+    const g = goalsOf(S.active), name = (fd.get('name') || '').toString().trim(), emoji = (fd.get('emoji') || '').toString().trim();
+    if (!name){ err('Give the area a name.'); return; }
+    const id = f.dataset.id;
+    if (id){ const a = g.areas.find(x => x.id === id); if (a) Object.assign(a, {name, emoji}); }
+    else g.areas.push({id:uid(), name, emoji, items:[]});
+    touchGoals(S.active); closeSheet(); render();
+    return;
+  }
+  if (kind === 'goal'){
+    const a = goalsOf(S.active).areas.find(x => x.id === f.dataset.area); if (!a){ closeSheet(); return; }
+    const text = (fd.get('text') || '').toString().trim(), won = fd.get('won') === 'on';
+    if (!text){ err('Write the goal down.'); return; }
+    const id = f.dataset.id;
+    if (id){ const i = a.items.find(x => x.id === id); if (i) Object.assign(i, {text, won}); }
+    else a.items.push({id:uid(), text, won});
+    touchGoals(S.active); closeSheet(); render();
     return;
   }
   if (kind === 'restore'){

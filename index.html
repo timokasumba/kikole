@@ -1342,6 +1342,10 @@ function planView(){
     <div class="seg-nav"><button class="icon-btn" data-action="plan-prev" aria-label="Previous month">${ICON.left}</button>
     <strong>${label}<span class="sub">${m && m.note ? esc(m.note) : 'Budget'}</span></strong>
     <button class="icon-btn" data-action="plan-next" aria-label="Next month" ${ui.planOffset >= 12 ? 'disabled style="visibility:hidden"' : ''}>${ICON.right}</button></div>`;
+  if (!S.vault.code) html += `<form class="card invite" data-form="vault-link" style="margin-bottom:12px">🔑 <b>Already have a private budget?</b> Paste your private link here to open it on this phone.
+      <input type="text" name="link" autocomplete="off" placeholder="https://…/kikole/#plan=…" style="margin-top:10px">
+      <p class="err" data-err></p>
+      <div class="row"><button class="btn small" type="submit">Open my budget</button></div></form>`;
   if (!m){
     html += `<div class="empty"><span class="em">🗂️</span>No budget for ${esc(label)} yet.
       <div class="add-row"><button class="btn" data-action="plan-create">Create budget</button>
@@ -2022,6 +2026,13 @@ document.addEventListener('submit', e => {
   const f = e.target; e.preventDefault();
   const fd = new FormData(f), kind = f.dataset.form;
   const err = m => { const x = f.querySelector('[data-err]'); if (x) x.textContent = m; };
+  if (kind === 'vault-link'){
+    const t = (fd.get('link') || '').toString().trim(), mm = t.match(/plan=([a-z0-9]{20,100})/i) || t.match(/^([a-z0-9]{20,100})$/i);
+    if (!mm){ err('That doesn’t look like your private link. It ends in #plan= and a long code.'); return; }
+    S.vault.code = mm[1].toLowerCase(); S.vault.saved = true; S.vault.error = null; save();
+    render(); vaultSync();
+    return;
+  }
   if (kind === 'expense'){
     const amt = parseAmount(fd.get('amt'));
     if (!(amt > 0)){ err('Enter how much you spent.'); return; }

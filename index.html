@@ -739,7 +739,7 @@ async function vaultSync(){
     S.vault.error = /unknown code|invalid code/.test(e.message) ? 'Your private link no longer works.' : 'Offline. Will retry.';
   } finally {
     vaultBusy = false; save();
-    if ((ui.tab === 'money' && ui.money === 'plan') || ui.tab === 'goals' || ui.tab === 'fun' || ui.tab === 'gifts' || ui.tab === 'today') render();
+    if (ui.tab === 'money' || ui.tab === 'goals' || ui.tab === 'fun' || ui.tab === 'gifts' || ui.tab === 'today') render();
     if (vaultAgain){ vaultAgain = false; vaultSync(); }
   }
 }
@@ -1229,21 +1229,21 @@ function moneyView(){
 }
 function spendView(){
   const p = profile(), cur = p.currency || 'UGX', t = today(), tk = key(t);
-  const first = new Date(t.getFullYear(), t.getMonth() + ui.moneyOffset, 1), ym = key(first).slice(0,7);
+  const ym = budgetKey(ui.moneyOffset), payday = usesPayday(p.id);
   const thisMonth = ui.moneyOffset === 0;
-  const dim = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
-  const ex = expensesOf(S.active).filter(e => e.date.startsWith(ym)).sort((a,b) => b.date.localeCompare(a.date) || (b.ts||0) - (a.ts||0));
+  const daysFrom = d => Math.round((d - parse(periodStart(p.id, ym))) / 864e5) + 1;
+  const ex = expensesOf(S.active).filter(inPeriod(p.id, ym)).sort((a,b) => b.date.localeCompare(a.date) || (b.ts||0) - (a.ts||0));
   const total = ex.reduce((s,e) => s + e.amt, 0);
   const todayTotal = ex.filter(e => e.date === tk).reduce((s,e) => s + e.amt, 0);
-  const avg = total / (thisMonth ? t.getDate() : dim);
+  const avg = total / Math.max(1, daysFrom(thisMonth ? t : parse(periodEnd(p.id, ym))));
   const budget = p.budget || 0;
-  const label = first.toLocaleDateString(undefined, {month:'long', year:'numeric'});
+  const label = periodName(p.id, ym);
   let html = `<h1>Money</h1>
     <div class="seg-nav"><button class="icon-btn" data-action="money-prev" aria-label="Previous month">${ICON.left}</button>
-    <strong>${label}</strong>
+    <strong>${esc(label)}${payday ? `<span class="sub">${esc(periodRange(p.id, ym))}</span>` : ''}</strong>
     <button class="icon-btn" data-action="money-next" aria-label="Next month" ${thisMonth?'disabled style="visibility:hidden"':''}>${ICON.right}</button></div>
-    <div class="card money-hero">
-      <div class="muted">Spent ${thisMonth ? 'this month' : 'in ' + first.toLocaleDateString(undefined,{month:'long'})}</div>
+    ${thisMonth ? paydayCard(p.id) : ''}<div class="card money-hero">
+      <div class="muted">Spent ${payday ? 'from your ' + esc(label) : thisMonth ? 'this month' : 'in ' + parse(ym + '-01').toLocaleDateString(undefined,{month:'long'})}</div>
       <div class="money-total">${fmtMoney(total, cur)}</div>`;
   if (budget){
     const f = total / budget, over = total > budget;
@@ -1265,7 +1265,7 @@ function spendView(){
       ${todayTotal || noSpendToday ? '' : `<button class="btn ghost" data-action="no-spend">No spending today</button>`}</div>`;
   }
   if (!ex.length){
-    return html + `<div class="empty"><span class="em">🪙</span>${thisMonth ? 'Nothing logged yet this month. Every shilling counts, log your first one.' : 'Nothing was logged this month.'}</div>`;
+    return html + `<div class="empty"><span class="em">🪙</span>${thisMonth ? `Nothing logged yet ${payday ? 'from this salary' : 'this month'}. Every shilling counts, log your first one.` : 'Nothing was logged in this period.'}</div>`;
   }
   const byCat = {};
   ex.forEach(e => byCat[e.cat] = (byCat[e.cat] || 0) + e.amt);
@@ -1322,6 +1322,34 @@ function budgetForm(){
 /* ---------- budget plan (private to this person) ---------- */
 // S.plans[pid] = {updatedAt, months:{'2027-01':{income, note, lines:[{id, name, cat, amt, subs:[{name, amt, cat}]}]}}}
 const planMonthKey = off => { const t = today(); return key(new Date(t.getFullYear(), t.getMonth() + off, 1)).slice(0,7); };
+// A budget runs from the day its salary comes in (months[ym].from) to the day before the next one.
+// Without a payday set it is simply the calendar month.
+const shiftYm = (ym, n) => { const d = parse(ym + '-01'); return key(new Date(d.getFullYear(), d.getMonth() + n, 1)).slice(0,7); };
+const paydayOf = (pid, ym) => { const pl = S.plans[pid], m = pl && pl.months && pl.months[ym]; return (m && m.from) || ''; };
+const periodStart = (pid, ym) => paydayOf(pid, ym) || ym + '-01';
+const periodEnd = (pid, ym) => key(addDays(parse(periodStart(pid, shiftYm(ym, 1))), -1));
+const inPeriod = (pid, ym) => { const a = periodStart(pid, ym), b = periodEnd(pid, ym); return e => e.date >= a && e.date <= b; };
+function currentYm(pid){
+  const tk = key(today()), cal = tk.slice(0,7);
+  if (tk >= periodStart(pid, shiftYm(cal, 1))) return shiftYm(cal, 1);
+  return tk < periodStart(pid, cal) ? shiftYm(cal, -1) : cal;
+}
+const budgetKey = off => shiftYm(currentYm(S.active), off);
+const usesPayday = pid => { const pl = S.plans[pid]; return !!pl && Object.values(pl.months || {}).some(m => m.from); };
+const salaryName = ym => parse(shiftYm(ym, -1) + '-01').toLocaleDateString(undefined, {month:'long'}) + ' salary';
+const periodName = (pid, ym) => usesPayday(pid) ? salaryName(ym) : parse(ym + '-01').toLocaleDateString(undefined, {month:'long', year:'numeric'});
+function periodRange(pid, ym){
+  const a = parse(periodStart(pid, ym)), now = currentYm(pid);
+  if (ym === now) return 'since ' + fmtShort(a);
+  return ym > now && !paydayOf(pid, ym) ? 'starts when it comes in' : `${fmtShort(a)} – ${fmtShort(parse(periodEnd(pid, ym)))}`;
+}
+// near the end of the month, offer to start the next budget as soon as the salary lands
+function paydayCard(pid){
+  const cal = key(today()).slice(0,7), next = shiftYm(cal, 1), pl = S.plans[pid];
+  if (today().getDate() < 20 || currentYm(pid) !== cal || !pl || !pl.months[next]) return '';
+  return `<div class="card invite" style="margin-bottom:12px">💵 <b>Has your ${esc(salaryName(next))} come in?</b> Start its budget now and new spending counts against it.
+    <div class="row" style="margin-top:10px"><button class="btn small" data-action="payday" data-id="${next}">Yes, start it today</button></div></div>`;
+}
 const planOf = pid => (S.plans[pid] = S.plans[pid] || {updatedAt:0, months:{}});
 const lineTotal = l => (l.subs && l.subs.length) ? l.subs.reduce((s,x) => s + (x.amt || 0), 0) : (l.amt || 0);
 function planByCat(m){
@@ -1334,14 +1362,14 @@ function planByCat(m){
 }
 const catOpts = sel => CATS.map(c => `<option value="${c[0]}" ${c[0] === sel ? 'selected' : ''}>${c[2]} ${esc(c[1])}</option>`).join('');
 function planView(){
-  const p = profile(), cur = p.currency || 'UGX', ym = planMonthKey(ui.planOffset);
-  const first = parse(ym + '-01'), label = first.toLocaleDateString(undefined, {month:'long', year:'numeric'});
+  const p = profile(), cur = p.currency || 'UGX', ym = budgetKey(ui.planOffset), label = periodName(p.id, ym), payday = usesPayday(p.id);
   const months = planOf(p.id).months, m = months[ym];
   const prevKey = Object.keys(months).filter(k => k < ym).sort().pop();
   let html = `<h1>Money</h1>
     <div class="seg-nav"><button class="icon-btn" data-action="plan-prev" aria-label="Previous month">${ICON.left}</button>
-    <strong>${label}<span class="sub">${m && m.note ? esc(m.note) : 'Budget'}</span></strong>
+    <strong>${esc(label)}<span class="sub">${payday ? esc(periodRange(p.id, ym)) : m && m.note ? esc(m.note) : 'Budget'}</span></strong>
     <button class="icon-btn" data-action="plan-next" aria-label="Next month" ${ui.planOffset >= 12 ? 'disabled style="visibility:hidden"' : ''}>${ICON.right}</button></div>`;
+  if (ui.planOffset === 0) html += paydayCard(p.id);
   if (!S.vault.code) html += `<form class="card invite" data-form="vault-link" style="margin-bottom:12px">🔑 <b>Already have a private budget?</b> Paste your private link here to open it on this phone.
       <input type="text" name="link" autocomplete="off" placeholder="https://…/kikole/#plan=…" style="margin-top:10px">
       <p class="err" data-err></p>
@@ -1349,11 +1377,11 @@ function planView(){
   if (!m){
     html += `<div class="empty"><span class="em">🗂️</span>No budget for ${esc(label)} yet.
       <div class="add-row"><button class="btn" data-action="plan-create">Create budget</button>
-      ${prevKey ? `<button class="btn ghost" data-action="plan-copy" data-id="${prevKey}">Copy ${esc(parse(prevKey + '-01').toLocaleDateString(undefined,{month:'long'}))}</button>` : ''}</div></div>`;
+      ${prevKey ? `<button class="btn ghost" data-action="plan-copy" data-id="${prevKey}">Copy ${esc(payday ? salaryName(prevKey) : parse(prevKey + '-01').toLocaleDateString(undefined,{month:'long'}))}</button>` : ''}</div></div>`;
     return html + privateCard();
   }
   const planned = m.lines.reduce((s,l) => s + lineTotal(l), 0), income = m.income || 0, left = income - planned;
-  const spentEx = expensesOf(p.id).filter(e => e.date.startsWith(ym)), spent = spentEx.reduce((s,e) => s + e.amt, 0);
+  const spentEx = expensesOf(p.id).filter(inPeriod(p.id, ym)), spent = spentEx.reduce((s,e) => s + e.amt, 0);
   html += `<div class="card money-hero">
       <div class="muted">Spent so far</div>
       <div class="money-total">${fmtMoney(spent, cur)}</div>
@@ -1363,8 +1391,8 @@ function planView(){
         <div><b>${fmtMoney(planned, cur).replace(cur + ' ', '')}</b>planned</div>
         <div><b class="${left < 0 ? 'over-txt' : ''}">${fmtMoney(Math.abs(left), cur).replace(cur + ' ', '')}</b>${left < 0 ? 'over income' : 'not planned'}</div>
       </div>
-      <div class="budget-line"><span></span><button class="link-btn" data-action="plan-month">Edit income</button></div>
-    </div>`;
+      <div class="budget-line"><span></span><button class="link-btn" data-action="plan-month">Edit income or payday</button></div>
+    </div>${payday && m.note ? `<p class="private-note">${esc(m.note)}</p>` : ''}`;
   // planned vs actual, per Kikole category
   const byPlan = planByCat(m), byAct = {};
   spentEx.forEach(e => byAct[e.cat] = (byAct[e.cat] || 0) + e.amt);
@@ -1396,12 +1424,14 @@ function privateCard(what){
     <div class="row" style="margin-top:10px"><button class="btn small" data-action="copy-plan-link">Copy link</button><button class="btn small ghost" data-action="plan-link-saved">I’ve saved it</button></div></div>`}`;
 }
 function planMonthForm(){
-  const p = profile(), cur = p.currency || 'UGX', m = planOf(p.id).months[planMonthKey(ui.planOffset)] || {};
+  const p = profile(), cur = p.currency || 'UGX', m = planOf(p.id).months[budgetKey(ui.planOffset)] || {};
   return `<form data-form="plan-month"><h3>Income for this budget</h3>
     <label class="f" for="pinc">Money coming in (${esc(cur)})</label>
     <input type="text" id="pinc" name="income" class="amt-input" inputmode="decimal" autocomplete="off" placeholder="0" value="${m.income || ''}">
     <label class="f" for="pnote">Note <span class="muted">(optional)</span></label>
     <input type="text" id="pnote" name="note" maxlength="60" autocomplete="off" placeholder="From December salary" value="${esc(m.note || '')}">
+    <label class="f" for="pfrom">Date the money came in <span class="muted">(empty: the 1st of the month)</span></label>
+    <input type="date" id="pfrom" name="from" value="${esc(m.from || '')}">
     <p class="err" data-err></p>
     <div class="row"><button type="button" class="btn ghost" data-action="close-sheet">Cancel</button><button type="submit" class="btn">Save</button></div></form>`;
 }
@@ -1544,7 +1574,7 @@ function funView(){
   const p = profile(), cur = p.currency || 'UGX', f = funOf(p.id), ym = planMonthKey(ui.funOffset);
   const label = parse(ym + '-01').toLocaleDateString(undefined, {month:'long', year:'numeric'});
   const m = f.months[ym] || {}, plan = planOf(p.id).months[ym], byPlan = plan ? planByCat(plan) : {};
-  const spentIn = c => expensesOf(p.id).filter(e => e.date.startsWith(ym) && e.cat === c).reduce((s,e) => s + e.amt, 0);
+  const inBudget = inPeriod(p.id, ym), spentIn = c => expensesOf(p.id).filter(e => inBudget(e) && e.cat === c).reduce((s,e) => s + e.amt, 0);
   const money = n => fmtMoney(n, cur);
   let html = `<div class="seg-nav" style="justify-content:flex-start"><button class="icon-btn" data-action="tab" data-tab="today" aria-label="Back to Today">${ICON.left}</button><span class="muted">Today</span></div>
     <h1>Fun this month</h1>
@@ -1820,7 +1850,7 @@ document.addEventListener('click', e => {
     case 'fun-open': ui.tab = 'fun'; ui.funOffset = 0; window.scrollTo(0,0); render(); break;
     case 'fun-prev': ui.funOffset--; render(); break;
     case 'fun-next': ui.funOffset++; render(); break;
-    case 'fun-budget': ui.tab = 'money'; ui.money = 'plan'; ui.planOffset = ui.funOffset; window.scrollTo(0,0); render(); break;
+    case 'fun-budget': ui.tab = 'money'; ui.money = 'plan'; { const c = parse(currentYm(S.active) + '-01'), w = parse(planMonthKey(ui.funOffset) + '-01'); ui.planOffset = (w.getFullYear() - c.getFullYear())*12 + w.getMonth() - c.getMonth(); } window.scrollTo(0,0); render(); break;
     case 'fun-slot': { const m = funOf(S.active).months[planMonthKey(ui.funOffset)] || {}; openSheet(funSlotForm(funSlot(id), m[id])); break; }
     case 'fun-clear': {
       const m = funOf(S.active).months[planMonthKey(ui.funOffset)];
@@ -1872,16 +1902,22 @@ document.addEventListener('click', e => {
     case 'plan-prev': if (ui.planOffset > -24) ui.planOffset--; render(); break;
     case 'plan-next': if (ui.planOffset < 12) ui.planOffset++; render(); break;
     case 'plan-create': case 'plan-copy': {
-      const pl = planOf(S.active), ym = planMonthKey(ui.planOffset), src = a === 'plan-copy' ? pl.months[id] : null;
+      const pl = planOf(S.active), ym = budgetKey(ui.planOffset), src = a === 'plan-copy' ? pl.months[id] : null;
       pl.months[ym] = src ? {income:src.income || 0, note:'', lines:src.lines.map(l => Object.assign({}, l, {id:uid(), subs:(l.subs || []).map(s => Object.assign({}, s))}))}
                           : {income:0, note:'', lines:[]};
       touchPlan(S.active); render();
       if (!src) openSheet(planMonthForm());
       break;
     }
+    case 'payday': {
+      const m = planOf(S.active).months[id]; if (!m) break;
+      m.from = key(today()); ui.planOffset = 0; ui.moneyOffset = 0;
+      touchPlan(S.active); render(); toast(`Now tracking against your ${salaryName(id)} ✓`);
+      break;
+    }
     case 'plan-month': openSheet(planMonthForm()); break;
     case 'plan-line': {
-      const m = planOf(S.active).months[planMonthKey(ui.planOffset)];
+      const m = planOf(S.active).months[budgetKey(ui.planOffset)];
       openSheet(planLineForm(id && m ? m.lines.find(l => l.id === id) : null));
       break;
     }
@@ -1892,12 +1928,12 @@ document.addEventListener('click', e => {
     }
     case 'plan-sub-remove': el.closest('.sub-row').remove(); break;
     case 'plan-line-delete': {
-      const m = planOf(S.active).months[planMonthKey(ui.planOffset)], l = m && m.lines.find(x => x.id === id);
+      const m = planOf(S.active).months[budgetKey(ui.planOffset)], l = m && m.lines.find(x => x.id === id);
       if (l && confirm(`Remove "${l.name}" from this budget?`)){ m.lines = m.lines.filter(x => x.id !== id); touchPlan(S.active); closeSheet(); render(); }
       break;
     }
     case 'plan-delete-month': {
-      const pl = planOf(S.active), ym = planMonthKey(ui.planOffset);
+      const pl = planOf(S.active), ym = budgetKey(ui.planOffset);
       if (pl.months[ym] && confirm('Delete this month’s budget? Your spending stays.')){ delete pl.months[ym]; touchPlan(S.active); render(); }
       break;
     }
@@ -2069,13 +2105,18 @@ document.addEventListener('submit', e => {
     return;
   }
   if (kind === 'plan-month'){
-    const m = planOf(S.active).months[planMonthKey(ui.planOffset)]; if (!m){ closeSheet(); return; }
+    const m = planOf(S.active).months[budgetKey(ui.planOffset)]; if (!m){ closeSheet(); return; }
+    const ym = budgetKey(ui.planOffset), from = (fd.get('from') || '').toString();
+    if (from && (from < shiftYm(ym, -1) + '-15' || from > ym + '-15')){ err(`Pick a date between ${fmtShort(parse(shiftYm(ym, -1) + '-15'))} and ${fmtShort(parse(ym + '-15'))}.`); return; }
+    if (from) m.from = from; else delete m.from;
+    // stay on the budget being edited, even if the new date changes which one is current
+    { const cur = parse(currentYm(S.active) + '-01'), at = parse(ym + '-01'); ui.planOffset = (at.getFullYear() - cur.getFullYear())*12 + at.getMonth() - cur.getMonth(); }
     m.income = parseAmount(fd.get('income')); m.note = (fd.get('note') || '').toString().trim();
     touchPlan(S.active); closeSheet(); render();
     return;
   }
   if (kind === 'plan-line'){
-    const m = planOf(S.active).months[planMonthKey(ui.planOffset)]; if (!m){ closeSheet(); return; }
+    const m = planOf(S.active).months[budgetKey(ui.planOffset)]; if (!m){ closeSheet(); return; }
     const name = (fd.get('name') || '').toString().trim(), cat = (fd.get('cat') || 'other').toString();
     if (!name){ err('Give it a name.'); return; }
     const names = fd.getAll('sname'), amts = fd.getAll('samt'), scats = fd.getAll('scat');
